@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.smoke-home/
+.DS_Store
+*.log

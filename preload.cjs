@@ -1,0 +1,21 @@
+'use strict';
+const {contextBridge,ipcRenderer,webUtils}=require('electron');
+const invoke=(name)=>(...args)=>ipcRenderer.invoke(name,...args);
+const subscribe=(channel)=>(onData)=>{ipcRenderer.on(channel,(_event,...payload)=>onData(...payload));};
+contextBridge.exposeInMainWorld('dock',{
+  macTitlebar:process.platform==='darwin',
+  newWindow:invoke('window:new'),initialProfile:invoke('window:profile'),forgetCredential:invoke('config:forget'),
+  onProfilesChanged:subscribe('config:changed'),
+  profiles:invoke('config:list'),recentHosts:invoke('config:recent'),save:invoke('config:save'),remove:invoke('config:delete'),
+  key:invoke('key:pick'),connect:invoke('session:connect'),connectSaved:invoke('session:connect-saved'),disconnect:invoke('session:disconnect'),
+  input:invoke('terminal:input'),resize:invoke('terminal:resize'),ack:invoke('terminal:ack'),
+  list:invoke('sftp:list'),mkdir:invoke('sftp:mkdir'),pickUpload:invoke('sftp:upload-pick'),
+  download:invoke('sftp:download'),
+  dropUpload:(id,dir,files)=>{
+    const paths=files.map(file=>webUtils.getPathForFile(file));
+    if(paths.some(p=>!p)) throw Error('请从 Finder 拖入本机文件。');
+    return ipcRenderer.invoke('sftp:upload-drop',id,dir,paths);
+  },
+  onData:subscribe('terminal:chunk'),onStatus:subscribe('session:status'),
+  onExit:subscribe('terminal:ended'),onProgress:subscribe('sftp:progress')
+});

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>CloudDock SSH</title>
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+<script defer src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script defer src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script defer src="ui.js"></script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m8 0h6"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M14 7.5h3m-3 9h3"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></symbol>
+<symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-9 2v6m-3-3h6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M20 10a8 8 0 1 0 .1 4"/></symbol>
+</svg>
+<header><div class="branding"><span class="mark"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="disconnect" disabled>断开</button></div></header>
+<main>
+<aside aria-label="服务器配置">
+<div class="side-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>服务器</h2><button id="new" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>添加服务器</button></div>
+<label id="searchBox" class="search" hidden><span class="sr-only">搜索已保存的服务器</span><input id="serverSearch" type="search" placeholder="搜索名称、用户或主机" autocomplete="off"></label>
+<nav id="profiles" aria-label="已保存的服务器"></nav><div class="sidebar-footer"><button id="editProfile" type="button" disabled>编辑所选服务器</button><p class="hint">双击服务器即可连接。</p></div>
+<section id="recentBox" hidden aria-labelledby="recentTitle"><h3 id="recentTitle">已验证的服务器</h3><div id="recentHosts"></div><p class="hint">点选带入主机和端口，用户名需重新填写。</p></section>
+<dialog id="configEditor" aria-labelledby="configTitle">
+<form id="config"><h3 id="configTitle">添加服务器</h3>
+<label>名称 <input name="label" maxlength="80" placeholder="例如：东京 · 开发机"></label>
+<div class="pair"><label>主机 <input name="host" required autocomplete="off" spellcheck="false" placeholder="IP 或域名"></label><label>端口 <input name="port" type="number" min="1" max="65535" value="22" required></label></div>
+<label>用户名 <input name="username" required autocomplete="off" spellcheck="false" maxlength="128" placeholder="例如：ubuntu"></label>
+<label>认证方式 <select name="auth"><option value="password">密码</option><option value="key">SSH 私钥</option></select></label>
+<div id="keyrow" hidden><button type="button" id="key">选择本机私钥</button><span id="keyname">未选择</span></div>
+<label><span id="secretLabel">密码</span> <input id="secret" type="password" maxlength="8192" autocomplete="off"></label>
+<p class="hint">私钥文件留在原处。不勾选时，输入的凭据不保存。</p>
+
+<label id="rememberRow" class="save-option" hidden><input id="rememberCredential" type="checkbox">保存已填写的认证信息（用于双击连接）</label>
+<div id="savedAuthActions" hidden><button type="button" class="link subtle" id="forgetCredential">忘记</button></div>
+<p id="configNotice" class="hint" role="status">保存不会连接服务器。</p>
+<div class="form-actions"><button class="primary" type="submit" id="save">保存配置</button><button type="button" id="connect" hidden>连接</button><button type="button" id="cancelConfig">取消</button><button class="subtle" type="button" id="remove" disabled>删除</button></div>
+</form>
+</dialog>
+</aside>
+<section class="workspace" aria-label="当前会话">
+<section class="terminal-panel"><div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>终端</h2><span id="terminalState" class="panel-badge">SSH · 未连接</span></div><div id="terminal"></div></section>
+<section class="files-panel" id="file-panel">
+<div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>远程文件 <span id="fileCount" hidden></span></h2><span id="fileState" class="panel-badge">SFTP · 未连接</span></div>
+<form id="pathbar">
+<button type="button" id="parent" aria-label="上一级" title="上一级" disabled><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+<input id="path" aria-label="远程目录绝对路径" placeholder="连接后显示远程目录" disabled>
+<button type="button" id="refresh" aria-label="刷新目录" title="刷新目录" disabled><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+<button type="button" id="mkdir" disabled>建目录</button>
+<button type="button" id="upload" class="upload-button" disabled><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>上传</button>
+</form>
+<div id="drop" role="region" aria-label="远程文件列表与上传区">
+<div class="drop-tip" id="dropTip" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>拖入 Finder 文件，或点击「上传」</div>
+<table><thead><tr><th>名称</th><th>大小</th><th>修改时间</th><th></th></tr></thead><tbody id="fileRows"></tbody></table>
+<div id="empty"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><strong id="emptyTitle">还未连接服务器</strong><span id="emptyHint">连接后可浏览、下载或上传远程文件。</span></div>
+</div>
+<dialog id="folderDialog"><form method="dialog"><h3>新建目录</h3><label>目录名 <input id="folderName" required maxlength="255"></label><div class="form-actions"><button value="cancel" formnovalidate>取消</button><button value="create" class="primary">创建</button></div></form></dialog>
+</section>
+</section>
+</main>
+<footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.4.1</span></footer>
+</body>
+</html>
