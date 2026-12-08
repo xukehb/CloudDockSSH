@@ -30,7 +30,7 @@ app.once('browser-window-created',(_e,win)=>{
    assert.equal(sent[1].sessionId,undefined);finish();await wait(()=>run("!q('sendAI').disabled"));
    await run("q('aiServer').value='profile:one';q('aiServer').dispatchEvent(new Event('change'))");
    if(process.env.CLOUDDOCK_TARGET_PREVIEW){win.show();await new Promise(r=>setTimeout(r,150));fs.writeFileSync(process.env.CLOUDDOCK_TARGET_PREVIEW,(await win.webContents.capturePage()).toPNG());}
-   for(const size of [[1250,800],[930,620]]){win.setSize(...size);await new Promise(r=>setTimeout(r,100));assert.equal(await run("(()=>{const r=q('aiChatForm').getBoundingClientRect();return r.bottom<=innerHeight-42&&q('aiMessages').clientHeight>35&&document.documentElement.scrollWidth===innerWidth;})()"),true);}
+   for(const size of [[1250,800],[930,620]]){win.setSize(...size);await new Promise(r=>setTimeout(r,100));await run("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");const layout=await run("(()=>{const r=q('aiChatForm').getBoundingClientRect();return {bottom:r.bottom,height:innerHeight,history:q('aiMessages').clientHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth};})()");assert.ok(layout.bottom<=layout.height-42&&layout.history>35&&layout.scrollWidth===layout.width,JSON.stringify(layout));}
    console.log('AI target smoke passed: independent model/SSH status; saved server selection; manual authentication; no send while disconnected; explicit session pinning; stale target blocks fallback; no-server chat; minimum-size layout.');clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
   }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
  });

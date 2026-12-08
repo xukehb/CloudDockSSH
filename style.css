@@ -308,3 +308,14 @@ main {grid-template-columns:var(--sidebar-width,298px) 8px minmax(0,1fr)}
 
 /* Native Windows title bars leave less content height; scroll the rail instead of overlapping its footer. */
 #profiles {max-height:100%;overflow:auto}
+/* Windows native chrome reduces the usable height at the 620px minimum. Keep
+   conversation history visible instead of allowing the composer/header to win. */
+@media (max-height:650px) {
+  .ai-panel-head {padding:10px 12px 8px}
+  .ai-context {padding:8px 12px;gap:5px}
+  .ai-disclosure {padding:6px 12px;font-size:10px;line-height:1.5}
+  #aiChatForm {padding:8px 12px;gap:7px}
+  #aiTask {height:68px;min-height:60px}
+  #aiRunStatus {padding:6px 12px;min-height:27px}
+  #aiMessages {padding:12px;gap:10px}
+}
