@@ -58,7 +58,7 @@ async function listing(sftp, dir) {
   const current = await call(sftp,'realpath', dir==='.' ? '.' : directory(dir));
   const entries = await call(sftp,'readdir', current);
   const files = entries.filter(e => e.filename !== '.' && e.filename !== '..').map(e => ({
-    name:e.filename, kind:e.attrs.isDirectory() ? 'dir' : e.attrs.isFile() ? 'file' : 'other',
+    name:e.filename, kind:e.attrs.isDirectory() ? 'dir' : e.attrs.isFile() ? 'file' : e.attrs.isSymbolicLink() ? 'link' : 'other',
     size:e.attrs.size, mtime:e.attrs.mtime
   }));
   files.sort((a,b) => Number(b.kind==='dir') - Number(a.kind==='dir') || a.name.localeCompare(b.name));
@@ -97,4 +97,55 @@ async function download(sftp, remote, destination) {
   await pipeline(sftp.createReadStream(remote),fs.createWriteStream(destination,{flags:'wx',mode:0o600}));
 }
 
-module.exports={Client,profile,fingerprint,hostId,bindClient,call,leaf,directory,listing,upload,download};
+// All tree operations use lstat: never recurse through symlinks.
+async function uploadTree(sftp, local, dir, progress, depth=0) {
+  if(depth>64) throw Error('文件夹层级超过 64 层。');
+  const stat=await fsp.lstat(local);
+  if(stat.isFile()) return upload(sftp,local,dir,progress);
+  if(!stat.isDirectory()||stat.isSymbolicLink()) throw Error('不支持上传符号链接或特殊文件。');
+  const name=leaf(basename(local)), remote=posix.join(directory(dir),name);
+  await call(sftp,'mkdir',remote,{mode:0o755}); // Existing directories are never merged.
+  let bytes=0;
+  try {
+    for(const child of await fsp.readdir(local)) bytes+=(await uploadTree(sftp,require('node:path').join(local,child),remote,progress,depth+1)).bytes;
+  } catch(e) { throw Error('文件夹上传未完成，已上传的部分保留在 '+remote+'：'+e.message); }
+  return {name,bytes};
+}
+async function downloadTree(sftp,remote,destination,depth=0) {
+  if(depth>64) throw Error('文件夹层级超过 64 层。');
+  const stat=await call(sftp,'lstat',remote);
+  if(stat.isFile()) return download(sftp,remote,destination);
+  if(!stat.isDirectory()||stat.isSymbolicLink()) throw Error('不支持下载符号链接或特殊文件。');
+  await fsp.mkdir(destination,{mode:0o700});
+  for(const entry of await call(sftp,'readdir',remote)) {
+    if(entry.filename==='.'||entry.filename==='..')continue;
+    const name=leaf(entry.filename);
+    // Avoid local path aliases on Windows as well as POSIX traversal.
+    if(name.includes('\\'))throw Error('远程文件名无法安全保存到本机。');
+    await downloadTree(sftp,posix.join(remote,name),require('node:path').join(destination,name),depth+1);
+  }
+}
+async function removeTree(sftp,remote,depth=0) {
+  remote=directory(remote);
+  if(remote==='/') throw Error('不能删除根目录。');
+  if(depth>64) throw Error('文件夹层级超过 64 层，已停止删除。');
+  const stat=await call(sftp,'lstat',remote);
+  if(!stat.isDirectory()||stat.isSymbolicLink()) return call(sftp,'unlink',remote);
+  for(const entry of await call(sftp,'readdir',remote)) {
+    if(entry.filename==='.'||entry.filename==='..')continue;
+    await removeTree(sftp,posix.join(remote,leaf(entry.filename)),depth+1);
+  }
+  await call(sftp,'rmdir',remote);
+}
+async function moveRemote(sftp,dir,name,destDir,newName=name) {
+  const parent=await call(sftp,'realpath',directory(dir));
+  const destination=await call(sftp,'realpath',directory(destDir));
+  const source=posix.join(parent,leaf(name)), target=posix.join(destination,leaf(newName));
+  if(source===target)return false;
+  if(destination===source||destination.startsWith(source+'/'))throw Error('不能把文件夹移动到自身或其子目录。');
+  try { await call(sftp,'lstat',target); }
+  catch(e) { if(e.code!==2)throw e; await call(sftp,'rename',source,target); return true; }
+  throw Error('目标已存在同名文件或文件夹，不会覆盖。');
+}
+
+module.exports={uploadTree,downloadTree,removeTree,moveRemote,Client,profile,fingerprint,hostId,bindClient,call,leaf,directory,listing,upload,download};
