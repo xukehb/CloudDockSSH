@@ -1,7 +1,7 @@
 {
   "name": "clouddock-ssh",
   "productName": "CloudDock SSH",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "A desktop SSH and SFTP client",
   "main": "main.cjs",
@@ -11,7 +11,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "build:mac": "electron-packager . --platform=darwin --out=dist --overwrite --ignore='^/(dist|test|scripts|design-system)(/|$)' --app-bundle-id=local.clouddock.ssh"
+    "build:mac": "electron-packager . --platform=darwin --out=dist --overwrite --ignore='^/(dist|test|scripts|design-system)(/|$)' --app-bundle-id=local.clouddock.ssh --icon=assets/clouddock.icns"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",
