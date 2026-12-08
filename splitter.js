@@ -8,7 +8,7 @@
   const bounds=()=>{
     const available=Math.max(1,panels.clientHeight-splitter.offsetHeight);
     // Keep both panes usable, including at the application's minimum window size.
-    return {available,min:Math.min(100,available*.3),max:available-Math.min(150,available*.4)};
+    return {available,min:available>=250?100:available*.4,max:available-(available>=250?150:available*.6)};
   };
   const apply=()=>{
     const {available,min,max}=bounds();
