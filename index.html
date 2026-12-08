@@ -7,6 +7,7 @@
 <title>CloudDock SSH</title>
 <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/clouddock-icon.png">
 <script defer src="node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script defer src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
 <script defer src="ui.js"></script>
@@ -24,13 +25,18 @@
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M20 10a8 8 0 1 0 .1 4"/></symbol>
 </svg>
-<header><div class="branding"><span class="mark"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="disconnect" disabled>断开</button></div></header>
+<header><div class="branding"><span class="mark"><img src="assets/clouddock-icon.png" alt="" width="44" height="44"></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="disconnect" disabled>断开</button></div></header>
 <main>
 <aside aria-label="服务器配置">
 <div class="side-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>服务器</h2><button id="new" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>添加服务器</button></div>
 <label id="searchBox" class="search" hidden><span class="sr-only">搜索已保存的服务器</span><input id="serverSearch" type="search" placeholder="搜索名称、用户或主机" autocomplete="off"></label>
-<nav id="profiles" aria-label="已保存的服务器"></nav><div class="sidebar-footer"><button id="editProfile" type="button" disabled>编辑所选服务器</button><p class="hint">双击服务器即可连接。</p></div>
+<div class="server-list-area"><nav id="profiles" aria-label="已保存的服务器"></nav>
 <section id="recentBox" hidden aria-labelledby="recentTitle"><h3 id="recentTitle">已验证的服务器</h3><div id="recentHosts"></div><p class="hint">点选带入主机和端口，用户名需重新填写。</p></section>
+</div>
+<div class="sidebar-footer">
+<div id="serverPagination" class="server-pagination" aria-label="服务器列表分页" hidden><button id="serverPrev" type="button" aria-label="上一页服务器">上一页</button><span id="serverPageInfo" role="status" aria-live="polite"></span><button id="serverNext" type="button" aria-label="下一页服务器">下一页</button></div>
+<button id="editProfile" type="button" disabled>编辑所选服务器</button><p class="hint">双击服务器连接，点「新标签」另开终端。</p>
+</div>
 <dialog id="configEditor" aria-labelledby="configTitle">
 <form id="config"><h3 id="configTitle">添加服务器</h3>
 <label>名称 <input name="label" maxlength="80" placeholder="例如：东京 · 开发机"></label>
@@ -49,6 +55,8 @@
 </dialog>
 </aside>
 <section class="workspace" aria-label="当前会话">
+<div class="tab-toolbar"><div id="sessionTabs" role="tablist" aria-label="连接标签页"></div><button id="newTab" type="button" title="新建连接标签页" aria-label="新建连接标签页">+</button></div>
+<div class="session-panels" id="sessionPanels" role="tabpanel">
 <section class="terminal-panel"><div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>终端</h2><span id="terminalState" class="panel-badge">SSH · 未连接</span></div><div id="terminal"></div></section>
 <section class="files-panel" id="file-panel">
 <div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>远程文件 <span id="fileCount" hidden></span></h2><span id="fileState" class="panel-badge">SFTP · 未连接</span></div>
@@ -60,14 +68,26 @@
 <button type="button" id="upload" class="upload-button" disabled><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>上传</button>
 </form>
 <div id="drop" role="region" aria-label="远程文件列表与上传区">
-<div class="drop-tip" id="dropTip" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>拖入 Finder 文件，或点击「上传」</div>
+<div class="drop-tip" id="dropTip" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>单击文件夹进入 · 双击名称改名 · 拖入上传 · 拖到文件夹移动 ·「拖出」下载</div>
 <table><thead><tr><th>名称</th><th>大小</th><th>修改时间</th><th></th></tr></thead><tbody id="fileRows"></tbody></table>
 <div id="empty"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><strong id="emptyTitle">还未连接服务器</strong><span id="emptyHint">连接后可浏览、下载或上传远程文件。</span></div>
 </div>
+<dialog id="remoteDialog" aria-labelledby="remoteTitle"><form id="remoteForm"><h3 id="remoteTitle">重命名</h3><label><span id="remoteLabel">新名称</span><input id="remoteValue" required autocomplete="off"></label><p id="remoteError" role="alert"></p><div class="form-actions"><button value="cancel" formnovalidate>取消</button><button id="remoteSave" value="save" class="primary">确定</button></div></form></dialog>
 <dialog id="folderDialog"><form method="dialog"><h3>新建目录</h3><label>目录名 <input id="folderName" required maxlength="255"></label><div class="form-actions"><button value="cancel" formnovalidate>取消</button><button value="create" class="primary">创建</button></div></form></dialog>
 </section>
+</div>
 </section>
 </main>
-<footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.4.1</span></footer>
+<dialog id="connectionDialog" aria-labelledby="connectionTitle" aria-describedby="connectionEndpoint connectionHint">
+<div class="connection-card" role="status" aria-live="polite" aria-atomic="true">
+<span class="connection-emblem" aria-hidden="true"><img src="assets/clouddock-icon.png" alt=""><span class="connection-spinner"></span></span>
+<h3 id="connectionTitle">正在连接服务器…</h3>
+<p id="connectionEndpoint"></p>
+<p id="connectionHint">正在建立安全连接，请稍候</p>
+<details id="connectionDiagnostics" hidden><summary>技术详情</summary><p id="connectionDetail"></p></details>
+<div id="connectionActions" hidden><button type="button" class="primary" id="connectionRetry">重新连接</button><button type="button" id="connectionEdit">修改连接</button><button type="button" id="connectionDismiss">关闭</button></div>
+</div>
+</dialog>
+<footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.4.2</span></footer>
 </body>
 </html>

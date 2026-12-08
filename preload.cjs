@@ -10,12 +10,13 @@ contextBridge.exposeInMainWorld('dock',{
   key:invoke('key:pick'),connect:invoke('session:connect'),connectSaved:invoke('session:connect-saved'),disconnect:invoke('session:disconnect'),
   input:invoke('terminal:input'),resize:invoke('terminal:resize'),ack:invoke('terminal:ack'),
   list:invoke('sftp:list'),mkdir:invoke('sftp:mkdir'),pickUpload:invoke('sftp:upload-pick'),
-  download:invoke('sftp:download'),
+  download:invoke('sftp:download'),rename:invoke('sftp:rename'),move:invoke('sftp:move'),removeRemote:invoke('sftp:remove'),
+  prepareDrag:invoke('sftp:prepare-drag'),startDrag:invoke('sftp:start-drag'),
   dropUpload:(id,dir,files)=>{
     const paths=files.map(file=>webUtils.getPathForFile(file));
     if(paths.some(p=>!p)) throw Error('请从 Finder 拖入本机文件。');
     return ipcRenderer.invoke('sftp:upload-drop',id,dir,paths);
   },
   onData:subscribe('terminal:chunk'),onStatus:subscribe('session:status'),
-  onExit:subscribe('terminal:ended'),onProgress:subscribe('sftp:progress')
+  onExit:subscribe('terminal:ended'),onProgress:subscribe('sftp:progress'),onConnectionPhase:subscribe('connection:phase')
 });

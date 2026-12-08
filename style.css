@@ -77,7 +77,7 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid
 table {width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
 th,td {text-align:left;padding:6px 10px;border-bottom:1px solid #35445c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 th {color:var(--dim);font-size:11px;font-weight:620;background:#202d44}
-th:nth-child(2) {width:78px} th:nth-child(3) {width:146px} th:nth-child(4) {width:65px}
+th:nth-child(2) {width:78px} th:nth-child(3) {width:146px} th:nth-child(4) {width:230px}
 tbody tr:hover {background:#26364e}
 td .icon {width:14px;height:14px;color:#a6cafe;margin-right:6px}
 td button.link .icon {margin:0}
@@ -103,9 +103,9 @@ dialog form {display:grid;gap:12px}
 .mac-titlebar header {padding-left:92px;-webkit-app-region:drag;app-region:drag}
 .mac-titlebar header button {-webkit-app-region:no-drag;app-region:no-drag}
 
-.server-row {display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:5px;padding:2px;min-width:0}
-.server-window {padding:4px;color:#b9daff}
-.server-window .icon {width:15px;height:15px}
+.server-row {display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:5px;padding:2px;min-width:0}
+.server-tab {padding:4px 6px;color:#b9daff;font-size:11px}
+.server-tab .icon {width:15px;height:15px}
 
 #recentBox {display:grid;gap:6px;margin:0 0 13px}
 #recentBox h3 {font-size:11px;color:var(--dim)}
@@ -123,3 +123,62 @@ dialog form {display:grid;gap:12px}
 #configNotice.error {color:var(--error)}
 .sidebar-footer {display:grid;gap:8px;margin:9px 0 16px}
 .sidebar-footer button {justify-self:start}
+
+/* Connection feedback is centered in the client, above any credential editor. */
+#connectionDialog {position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 32px));min-width:0;padding:32px 24px;max-height:calc(100dvh - 32px);overflow:auto;border-color:#4b6a7f;box-shadow:0 20px 70px #0008}
+#connectionDialog::backdrop {background:#03071299}
+.connection-card {display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.connection-spinner {width:38px;height:38px;border:3px solid #33475b;border-top-color:var(--green);border-radius:50%;animation:connection-spin .85s linear infinite}
+#connectionTitle {font-size:17px;font-weight:650}
+#connectionEndpoint {max-width:100%;font:12px/1.6 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+#connectionHint {font-size:12px;line-height:1.6;color:var(--dim)}
+@keyframes connection-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce) {.connection-spinner {animation:none}}
+
+/* Each in-window tab owns an independent SSH terminal and SFTP state. */
+.workspace {display:flex;flex-direction:column;gap:10px}
+.session-panels {flex:1;min-height:0;display:grid;grid-template-rows:minmax(150px,1fr) minmax(150px,1fr);gap:12px}
+.tab-toolbar {display:flex;gap:8px;align-items:center;min-width:0}
+#sessionTabs {display:flex;gap:6px;min-width:0;overflow-x:auto;flex:1;padding:2px}
+.session-tab {display:flex;flex:none;min-width:0;max-width:230px;border:1px solid var(--line);border-radius:8px;background:#172237;overflow:hidden}
+.session-tab.active {border-color:#4b9d73;background:#15362d}
+.tab-select {border:0;border-radius:0;background:transparent;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;max-width:194px;min-width:90px}
+.tab-close {border:0;border-radius:0;background:transparent;padding:4px 8px;color:var(--dim);font-size:17px}
+.tab-dot {width:6px;height:6px;border-radius:50%;background:#a4b3c9;flex:none}
+.tab-dot.live {background:var(--green)}
+.tab-dot.wait {background:var(--warning)}
+#newTab {width:33px;font-size:19px;flex:none}
+#terminal {position:relative}
+.terminal-instance {height:100%;width:100%;min-height:0}
+
+.mark {width:44px;height:44px;border:0;background:transparent}
+.mark img {display:block;width:44px;height:44px;object-fit:contain}
+.connection-emblem {position:relative;display:grid;place-items:center;width:72px;height:72px}
+.connection-emblem img {width:64px;height:64px;object-fit:contain}
+.connection-emblem .connection-spinner {position:absolute;inset:0;width:72px;height:72px;border-width:2px}
+.connection-failed .connection-spinner {animation:none;border-color:var(--error)}
+.connection-failed #connectionTitle {color:var(--error)}
+#connectionHint {overflow-wrap:anywhere}
+#connectionActions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+#connectionDiagnostics {width:100%;text-align:left;color:var(--dim);font-size:11px}
+#connectionDiagnostics summary {cursor:pointer;padding:5px 0}
+#connectionDetail {white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 var(--mono);max-height:120px;overflow:auto;margin-top:8px}
+
+/* Server list pagination and actions stay at the bottom of the sidebar. */
+aside {display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
+.side-head,.search {flex:none}
+.server-list-area {flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;margin-top:12px}
+#profiles {max-height:none;overflow:visible;margin:0 0 12px;align-content:start}
+.sidebar-footer {flex:none;margin:0;padding-top:12px;border-top:1px solid var(--line);background:var(--rail)}
+.server-pagination {display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.server-pagination button {font-size:11px;padding:4px 6px;min-height:29px}
+#serverPageInfo {font-size:10px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.file-actions {white-space:normal;overflow:visible}
+.file-actions .link {font-size:11px;padding:1px 3px}
+.file-name {display:inline-flex;align-items:center;text-align:left}
+.file-name span {min-width:0}
+tr[draggable=true] {cursor:grab}
+.drop-target {outline:2px solid var(--green);outline-offset:-2px;background:#244737}
+#remoteError {color:var(--error);white-space:pre-wrap;max-width:400px}
+#remoteDialog {min-width:350px}

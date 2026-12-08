@@ -55,8 +55,8 @@ const inspect=win=>win.webContents.executeJavaScript(`({
   status:document.getElementById('status').textContent,
   dir:document.getElementById('path').value,
   files:document.getElementById('fileRows').textContent,
-  terminal:document.getElementById('terminal').textContent,
-  sessionId:session?.id
+  terminal:tab.node.textContent,
+  sessionId:tab.session?.id
 })`);
 async function connect(win) {
   await win.webContents.executeJavaScript(`document.getElementById('secret').value=${JSON.stringify(pass)};
@@ -76,9 +76,13 @@ async function test(){
   const manager=await wait(()=>BrowserWindow.getAllWindows()[0]);
   await wait(()=>manager.webContents.executeJavaScript("document.querySelector('[data-id=alpha]')?.textContent"));
   await manager.webContents.executeJavaScript("document.querySelector('[data-id=alpha]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+  await wait(()=>manager.webContents.executeJavaScript("document.getElementById('configEditor').open"));
+  assert.equal(BrowserWindow.getAllWindows().length,1,'manual login must reuse the original window');
+  await manager.webContents.executeJavaScript("document.getElementById('configEditor').close()");
+  await manager.webContents.executeJavaScript("window.dock.newWindow('alpha')");
   const w1=await wait(()=>BrowserWindow.getAllWindows().find(w=>w.id!==manager.id));
   await wait(()=>w1.webContents.executeJavaScript("document.querySelector('#config [name=label]')?.value==='Local Alpha' && document.getElementById('configEditor')?.open"));
-  await manager.webContents.executeJavaScript("document.querySelector('[data-id=bravo] + .server-window').click()");
+  await manager.webContents.executeJavaScript("window.dock.newWindow('bravo')");
   const w2=await wait(()=>BrowserWindow.getAllWindows().find(w=>![manager.id,w1.id].includes(w.id)));
   await wait(()=>w2.webContents.executeJavaScript("document.querySelector('#config [name=label]')?.value==='Local Bravo' && document.getElementById('configEditor')?.open"));
   await Promise.all([connect(w1),connect(w2)]);
@@ -90,7 +94,7 @@ async function test(){
   assert.ok(!av.terminal.includes('terminal-bravo')&&!bv.terminal.includes('terminal-alpha'));
   assert.ok(await w2.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(av.sessionId)},'.').then(()=>false,()=>true)`));
   w1.close();
-  assert.ok(await w2.webContents.executeJavaScript("window.dock.list(session.id,'.').then(x=>x.files[0].name==='bravo.txt')"));
+  assert.ok(await w2.webContents.executeJavaScript("window.dock.list(tab.session.id,'.').then(x=>x.files[0].name==='bravo.txt')"));
   // Saving in one window refreshes the list on another without touching its credentials.
   await w2.webContents.executeJavaScript("window.dock.newWindow()");
   const w3=await wait(()=>BrowserWindow.getAllWindows().find(w=>![manager.id,w2.id].includes(w.id)));
@@ -119,17 +123,82 @@ async function test(){
   assert.ok(!disk.includes(pass));
   assert.ok(JSON.parse(disk).credentials[saved.id]);
   assert.ok(!JSON.stringify(records).includes(JSON.parse(disk).credentials[saved.id]));
-  // Double-click the profile from a different window; it should connect without new input.
-  await w2.webContents.executeJavaScript(`document.querySelector('[data-id="${saved.id}"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+  // Explicit new-window requests still support automatic connection.
+  await w2.webContents.executeJavaScript(`window.dock.newWindow(${JSON.stringify(saved.id)},true)`);
   const w4=await wait(()=>BrowserWindow.getAllWindows().find(w=>![manager.id,w2.id,w3.id].includes(w.id)));
   await wait(async()=>{const v=await inspect(w4);return v.files.includes('recovered.txt')&&v.terminal.includes('terminal-recovered');});
   assert.equal(await w4.webContents.executeJavaScript("document.getElementById('secret').value"),'');
+  // Double-click must reuse the idle original window, not create another one.
+  const windowCount=BrowserWindow.getAllWindows().length;
+  await w3.webContents.executeJavaScript(`document.querySelector('[data-id="${saved.id}"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+  await wait(async()=>{const v=await inspect(w3);return v.files.includes('recovered.txt')&&v.terminal.includes('terminal-recovered');});
+  assert.equal(BrowserWindow.getAllWindows().length,windowCount);
+  assert.equal(await w3.webContents.executeJavaScript("document.getElementById('configEditor').open || document.getElementById('connectionDialog').open"),false);
+  const connectedPeers=peers.length;
+  await w3.webContents.executeJavaScript(`document.querySelector('[data-id="${saved.id}"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+  await paused(100);
+  assert.equal(peers.length,connectedPeers,'double-clicking the active server must not reconnect');
+  assert.equal(BrowserWindow.getAllWindows().length,windowCount);
+  // A second server becomes a new tab; the first SSH session remains alive.
+  const recoveredId=(await inspect(w3)).sessionId;
+  await w3.webContents.executeJavaScript("document.querySelector('[data-id=bravo]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
+  await wait(async()=>{const v=await inspect(w3);return v.dir==='/bravo'&&v.files.includes('bravo.txt');});
+  assert.equal(BrowserWindow.getAllWindows().length,windowCount);
+  assert.equal(await w3.webContents.executeJavaScript('tabs.length'),2);
+  const bravoId=(await inspect(w3)).sessionId;
+  assert.notEqual(bravoId,recoveredId);
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(recoveredId)},'.').then(x=>x.current)`),'/recovered');
+  await w3.webContents.executeJavaScript(`window.dock.input(${JSON.stringify(recoveredId)},'background-recovered')`);
+  const bufferText=`t=>Array.from({length:t.term.buffer.active.length},(_,i)=>t.term.buffer.active.getLine(i)?.translateToString()).join('\\n')`;
+  await wait(()=>w3.webContents.executeJavaScript(`(${bufferText})(tabs[0]).includes('background-recovered')`));
+  assert.equal(await w3.webContents.executeJavaScript(`(${bufferText})(tab).includes('background-recovered')`),false);
+  await w3.webContents.executeJavaScript('activateTab(tabs[0])');
+  assert.equal((await inspect(w3)).dir,'/recovered');
+  assert.equal((await inspect(w3)).files.includes('bravo.txt'),false);
+  assert.equal(await w3.webContents.executeJavaScript(`(${bufferText})(tab).includes('background-recovered')`),true);
+  await w3.webContents.executeJavaScript('activateTab(tabs[1])');
+  assert.equal((await inspect(w3)).dir,'/bravo');
+  // A background directory response cannot overwrite the selected tab's file list.
+  await w3.webContents.executeJavaScript("refresh('.',tabs[0])");
+  assert.equal((await inspect(w3)).dir,'/bravo');
+  if(process.env.CLOUDDOCK_TABS_PREVIEW){
+    w3.webContents.setBackgroundThrottling(false);w3.show();w3.focus();app.focus({steal:true});
+    await paused(200);
+    writeFileSync(process.env.CLOUDDOCK_TABS_PREVIEW,(await w3.webContents.capturePage()).toPNG());
+  }
+  // Failed new-tab authentication must not disconnect either healthy tab.
+  await w3.webContents.executeJavaScript(`startConnection(${JSON.stringify({...recovered.p,id:saved.id})},size=>window.dock.connect(${JSON.stringify({...recovered.p,id:saved.id})},'wrong-test-password',null,size)).catch(()=>true)`);
+  assert.equal(await w3.webContents.executeJavaScript('tabs.length'),3);
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(recoveredId)},'.').then(x=>x.current)`),'/recovered');
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(bravoId)},'.').then(x=>x.current)`),'/bravo');
+  assert.equal(await w3.webContents.executeJavaScript("document.getElementById('connectionDialog').open && document.getElementById('connectionTitle').textContent==='身份认证未完成'"),true);
+  await w3.webContents.executeJavaScript("document.getElementById('connectionRetry').click()");
+  await wait(async()=>{const v=await inspect(w3);return v.dir==='/recovered'&&v.sessionId!==recoveredId;});
+  assert.equal(await w3.webContents.executeJavaScript("document.getElementById('connectionDialog').open"),false);
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(bravoId)},'.').then(x=>x.current)`),'/bravo');
+  await w3.webContents.executeJavaScript('closeTab(tab)');
+  assert.equal(await w3.webContents.executeJavaScript('tabs.length'),2);
+  await w3.webContents.executeJavaScript('closeTab(tabs[0])');
+  assert.equal(await w3.webContents.executeJavaScript('tabs.length'),1);
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(recoveredId)},'.').then(()=>false,()=>true)`),true);
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(bravoId)},'.').then(x=>x.current)`),'/bravo');
+  // The explicitly labeled per-server button creates a tab, never a new window.
+  assert.equal(await w3.webContents.executeJavaScript("document.querySelector('[data-id=bravo] + .server-tab').textContent"),'新标签');
+  await w3.webContents.executeJavaScript("document.querySelector('[data-id=bravo] + .server-tab').click()");
+  await wait(async()=>{const v=await inspect(w3);return v.dir==='/bravo'&&v.sessionId!==bravoId;});
+  assert.equal(await w3.webContents.executeJavaScript('tabs.length'),2);
+  assert.equal(BrowserWindow.getAllWindows().length,windowCount);
+  await w3.webContents.executeJavaScript("document.getElementById('disconnect').click()");
+  await wait(()=>w3.webContents.executeJavaScript('tab.session===null'));
+  assert.equal(await w3.webContents.executeJavaScript(`window.dock.list(${JSON.stringify(bravoId)},'.').then(x=>x.current)`),'/bravo');
+  await w3.webContents.executeJavaScript('closeTab(tab)');
+  assert.equal((await inspect(w3)).sessionId,bravoId);
   await w4.webContents.executeJavaScript(`window.dock.forgetCredential(${JSON.stringify(saved.id)})`);
   assert.ok(!JSON.parse(readFileSync(join(dir,'profiles.json'),'utf8')).credentials[saved.id]);
 }
 const timeout=setTimeout(()=>{console.error('Multiwindow timed out');app.exit(1);},20000);
 test().then(()=>{
-  console.log('Multiwindow passed: two SSH/PTYS and SFTP sessions; isolated cross-window IPC; close isolation; recent-host prefill; auto-save; live profile sync; offline encrypted save/forget and passwordless double-click');
+  console.log('Multiwindow passed: two SSH/PTYS and SFTP sessions; isolated cross-window IPC; close isolation; recent-host prefill; auto-save; live profile sync; offline encrypted save/forget; same-window tabs; background output isolation; tab switching, failed connection and close isolation');
   clearTimeout(timeout);app.quit();
 },e=>{console.error(e);clearTimeout(timeout);app.exit(1);});
 app.on('will-quit',()=>{for(const peer of peers)peer.end();for(const s of servers)s.close();rmSync(dir,{recursive:true,force:true});});

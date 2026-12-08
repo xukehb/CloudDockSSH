@@ -1,12 +1,15 @@
 'use strict';
-const {app,BrowserWindow,dialog,ipcMain,Menu,safeStorage} = require('electron');
+const {app,BrowserWindow,dialog,ipcMain,Menu,safeStorage,nativeImage} = require('electron');
 const fsp=require('node:fs/promises');
 const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
-const {Client,profile,hostId,bindClient,call,leaf,directory,listing,upload,download}=require('./core.cjs');
+const {Client,profile,hostId,bindClient,call,leaf,directory,listing,upload,download,uploadTree,downloadTree,removeTree,moveRemote}=require('./core.cjs');
 const UI=path.join(__dirname,'index.html');
 const windows=new Map();
+const dragDirectories=new Set();
+const dragItems=new Map();
+app.on('will-quit',()=>{for(const dir of dragDirectories)fs.rmSync(dir,{recursive:true,force:true});});
 const vault=require('./credential-vault.cjs').createVault(safeStorage);
 let state={profiles:[], hosts:{}, credentials:{}};
 const credentialRecord=id=>Object.hasOwn(state.credentials,id)?state.credentials[id]:null;
@@ -49,16 +52,17 @@ function publishProfiles(){
   const recent=recentHosts();
   for(const context of windows.values()) emit(context,'config:changed',publicProfiles(),recent);
 }
-function close(context,s=context.active,message='已断开连接') {
-  if(!s || context.active!==s) return;
-  context.active=null;
+function close(context,s,message='已断开连接') {
+  if(!s || context.sessions.get(s.id)!==s) return;
+  context.sessions.delete(s.id);
+  for(const [token,item]of dragItems)if(item.owner===context.win.webContents.id&&item.id===s.id)dragItems.delete(token);
   s.client.end();
   emit(context,'session:status',{id:s.id,connected:false,message});
 }
 const getSession=(context,id)=>{
-  const {active}=context;
-  if(!active?.ready || active.id!==id) throw Error('当前会话已断开。');
-  return active;
+  const session=context.sessions.get(id);
+  if(!session?.ready) throw Error('当前会话已断开。');
+  return session;
 };
 const getSftp=(context,id)=>{
   const s=getSession(context,id);
@@ -68,18 +72,18 @@ const getSftp=(context,id)=>{
 function createWindow(profileId, autoConnect=false){
   const nativeTitlebar=process.platform==='darwin'
     ? {titleBarStyle:'hidden',trafficLightPosition:{x:16,y:26}} : {};
-  const win=new BrowserWindow({width:1250,height:800,minWidth:930,minHeight:620,backgroundColor:'#0f172a',
+  const win=new BrowserWindow({width:1250,height:800,minWidth:930,minHeight:620,backgroundColor:'#0f172a',icon:path.join(__dirname,'assets','clouddock-icon.png'),
     ...nativeTitlebar,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
   const key=win.webContents.id;
-  const context={win,profileId,autoConnect,active:null,permittedFiles:new Map()};
+  const context={win,profileId,autoConnect,sessions:new Map(),permittedFiles:new Map()};
   windows.set(key,context);
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',e=>e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_wc,_perm,cb)=>cb(false));
   win.on('closed',()=>{
     windows.delete(key);
-    close(context);
+    for(const session of context.sessions.values())close(context,session);
     context.permittedFiles.clear();
   });
   win.loadFile(UI);
@@ -170,9 +174,11 @@ register('key:pick',async({win,permittedFiles})=>{
 async function connect(context,input,secret,token,size,savedAuth){
   const {win,permittedFiles}=context;
   const p=profile(input), client=new Client(), id=randomUUID();
-  if(context.active) throw Error('当前窗口已在连接，请另开窗口连接其他服务器。');
+  if(win.isDestroyed())throw Error('窗口已关闭。');
   const s={id,client,ready:false,sftp:null,shell:null};
-  context.active=s;
+  context.sessions.set(id,s);
+  const phase=message=>emit(context,'connection:phase',{id,tabId:size?.tabId,message});
+  phase('正在准备认证信息…');
   let privateKey,keyPath;
   try {
     let auth;
@@ -196,16 +202,18 @@ async function connect(context,input,secret,token,size,savedAuth){
     const key=hostId(p);
     client.on('close',()=>close(context,s,'连接已结束'));
     client.on('error',()=>{if(s.ready) close(context,s,'连接异常中断');});
-    if(context.active!==s) throw Error('连接已取消。');
+    if(context.sessions.get(id)!==s) throw Error('连接已取消。');
+    phase('正在协商 SSH 并验证身份…');
     await bindClient(client,p,auth,async fp=>{
       const known=state.hosts[key];
       if(known===fp) return true;
       if(known) throw Error('服务器主机密钥已变化，连接已阻止。请先向管理员核实新指纹。');
-      if(context.active!==s) return false;
+      if(context.sessions.get(id)!==s) return false;
+      phase('请核对服务器主机指纹…');
       const result=await dialog.showMessageBox(win,{type:'warning',title:'核验服务器身份',
         message:`首次连接 ${p.host}:${p.port}`,detail:`${fp}\n\n请与服务商或管理员提供的主机指纹核对。只有一致才继续；不要把用户私钥指纹当成服务器指纹。`,
         buttons:['取消','指纹一致，信任'],defaultId:0,cancelId:0,noLink:true});
-      if(context.active!==s || result.response!==1) return false;
+      if(context.sessions.get(id)!==s || result.response!==1) return false;
       // Another window may have trusted this host while this dialog was open.
       if(state.hosts[key] && state.hosts[key]!==fp) throw Error('另一窗口已确认了不同的服务器指纹，连接已阻止。');
       if(state.hosts[key]===fp)return true;
@@ -215,6 +223,7 @@ async function connect(context,input,secret,token,size,savedAuth){
       return true;
     });
     privateKey?.fill(0);
+    phase('正在打开终端与远程文件…');
     const open=action=>new Promise((resolve,reject)=>{
       const onClose=()=>reject(Error('连接已关闭。'));
       client.once('close',onClose);
@@ -225,14 +234,14 @@ async function connect(context,input,secret,token,size,savedAuth){
     const [shell,sftp]=await Promise.allSettled([
       open(cb=>client.shell(dimensions,cb)),open(cb=>client.sftp(cb))
     ]);
-    if(context.active!==s) throw Error('连接已关闭。');
+    if(context.sessions.get(id)!==s) throw Error('连接已关闭。');
     if(shell.status==='fulfilled'){
       s.shell=shell.value;
       let pending=0;
       const write=chunk=>{
-        if(context.active!==s) return;
+        if(context.sessions.get(id)!==s) return;
         pending+=chunk.length;
-        emit(context,'terminal:chunk',{id,chunk});
+        emit(context,'terminal:chunk',{id,chunk,tabId:size?.tabId});
         if(pending>512*1024) s.shell.pause();
       };
       s.ack=bytes=>{pending=Math.max(0,pending-bytes); if(pending<128*1024) s.shell?.resume();};
@@ -247,7 +256,7 @@ async function connect(context,input,secret,token,size,savedAuth){
       s.sftp.on('close',()=>{s.sftp=null;});
     }
     if(!s.shell && !s.sftp) throw Error('身份验证成功，但服务器没有开放终端或 SFTP。');
-    s.ready=true;
+    s.ready=true;phase('安全连接已建立');
     let savedProfile,profileSaveFailed=false,credentialSaveFailed=false;
     const remember=!savedAuth&&size?.rememberCredential===true&&process.platform==='darwin';
     if(size?.saveProfile===true||remember){
@@ -276,7 +285,7 @@ register('session:connect-saved',(context,id,size)=>{
   catch{throw Error('无法从 macOS 钥匙串解锁认证信息，请手动连接。');}
   return connect(context,p,auth.secret,null,size,auth);
 });
-register('session:disconnect',context=>close(context));
+register('session:disconnect',(context,id)=>close(context,context.sessions.get(id)));
 register('terminal:input',(context,id,value)=>{
   const s=getSession(context,id);
   if(typeof value==='string' && value.length<=256*1024) s.shell?.write(value);
@@ -286,8 +295,8 @@ register('terminal:resize',(context,id,rows,cols)=>{
   if(Number.isInteger(rows)&&Number.isInteger(cols)&&rows>=2&&rows<=250&&cols>=2&&cols<=500)
     s.shell?.setWindow(rows,cols,0,0);
 });
-register('terminal:ack',({active},id,n)=>{
-  if(active?.id===id && Number.isInteger(n) && n>0) active.ack?.(n);
+register('terminal:ack',({sessions},id,n)=>{
+  if(Number.isInteger(n) && n>0) sessions.get(id)?.ack?.(n);
 });
 register('sftp:list',(context,id,dir)=>listing(getSftp(context,id),dir));
 register('sftp:mkdir',(context,id,dir,name)=>call(getSftp(context,id),'mkdir',path.posix.join(directory(dir),leaf(name)),{mode:0o755}));
@@ -296,10 +305,10 @@ async function uploadMany(context,id,dir,files){
   if(!Array.isArray(files)||files.length>100) throw Error('每次请选择不超过 100 个文件。');
   const results=[];
   for(const file of files){
-    if(context.active?.id!==id) throw Error('连接已中断，剩余文件未上传。');
+    if(!context.sessions.get(id)?.ready) throw Error('连接已中断，剩余文件未上传。');
     const name=path.basename(file);
     try {
-      const result=await upload(sftp,file,dir,(_name,bytes,total)=>emit(context,'sftp:progress',{id,name,bytes,total}));
+      const result=await uploadTree(sftp,file,dir,(_name,bytes,total)=>emit(context,'sftp:progress',{id,name,bytes,total}));
       results.push({...result,ok:true});
     } catch(e){results.push({name,ok:false,error:String(e.message||e)});}
   }
@@ -307,23 +316,74 @@ async function uploadMany(context,id,dir,files){
 }
 register('sftp:upload-pick',async(context,id,dir)=>{
   getSftp(context,id);
-  const x=await dialog.showOpenDialog(context.win,{title:'选择要上传的文件',properties:['openFile','multiSelections','showHiddenFiles']});
+  const x=await dialog.showOpenDialog(context.win,{title:'选择要上传的文件',properties:['openFile','openDirectory','multiSelections','showHiddenFiles']});
   return x.canceled?[]:uploadMany(context,id,dir,x.filePaths);
 });
 register('sftp:upload-drop',(context,id,dir,files)=>uploadMany(context,id,dir,files));
+register('sftp:rename',(context,id,dir,name,newName)=>moveRemote(getSftp(context,id),dir,name,dir,newName));
+register('sftp:move',(context,id,dir,name,destDir)=>moveRemote(getSftp(context,id),dir,name,destDir));
+register('sftp:remove',async(context,id,dir,name)=>{
+  const remote=path.posix.join(directory(dir),leaf(name));
+  getSftp(context,id);
+  const answer=await dialog.showMessageBox(context.win,{type:'warning',title:'删除远程项目',
+    message:'永久删除「'+name+'」？',detail:remote+'\n文件夹内的全部内容也会删除，无法撤销。',
+    buttons:['取消','永久删除'],defaultId:0,cancelId:0,noLink:true});
+  if(answer.response!==1)return false;
+  await removeTree(getSftp(context,id),remote);
+  return true;
+});
 register('sftp:download',async(context,id,dir,name)=>{
   const sftp=getSftp(context,id);
   const remote=path.posix.join(directory(dir),leaf(name));
-  const result=await dialog.showSaveDialog(context.win,{title:'下载远程文件',defaultPath:path.join(app.getPath('downloads'),name)});
-  if(result.canceled||!result.filePath) return false;
+  const stat=await call(sftp,'lstat',remote);
+  let destination;
+  if(stat.isDirectory()){
+    const result=await dialog.showOpenDialog(context.win,{title:'选择文件夹下载位置',properties:['openDirectory','createDirectory']});
+    if(result.canceled||!result.filePaths.length)return false;
+    destination=path.join(result.filePaths[0],name);
+  }else{
+    const result=await dialog.showSaveDialog(context.win,{title:'下载远程文件',defaultPath:path.join(app.getPath('downloads'),name)});
+    if(result.canceled||!result.filePath)return false;
+    destination=result.filePath;
+  }
   getSftp(context,id);
-  const tmpDirectory=await fsp.mkdtemp(path.join(path.dirname(result.filePath),'.clouddock-'));
+  // Refuse replacing any existing path, including directories and symlinks.
+  try {await fsp.lstat(destination);throw Error('本地目标已存在，请选择其他名称或位置。');}
+  catch(e){if(e.code!=='ENOENT')throw e;}
+  const tmpDirectory=await fsp.mkdtemp(path.join(path.dirname(destination),'.clouddock-'));
   const temp=path.join(tmpDirectory,'download');
   try{
-    await download(sftp,remote,temp);
-    await fsp.rename(temp,result.filePath);
+    await downloadTree(sftp,remote,temp);
+    // Atomic no-clobber publication for files; mkdir reserves directory destinations.
+    if(stat.isDirectory()){
+      await fsp.mkdir(destination,{mode:0o700});
+      try {for(const child of await fsp.readdir(temp))await fsp.cp(path.join(temp,child),path.join(destination,child),{recursive:true,errorOnExist:true,force:false});}
+      catch(e){throw Error('本地文件夹下载未完成，部分内容保留在 '+destination+'：'+e.message);}
+    }else await fsp.link(temp,destination);
     return true;
   }finally{await fsp.rm(tmpDirectory,{recursive:true,force:true});}
+});
+// Native OS dragging requires an actual local item. Stage privately before dragstart;
+// only an opaque token crosses the bridge, never an arbitrary renderer-supplied path.
+register('sftp:prepare-drag',async(context,id,dir,name)=>{
+  const sftp=getSftp(context,id);
+  const remote=path.posix.join(directory(dir),leaf(name));
+  const stage=await fsp.mkdtemp(path.join(app.getPath('temp'),'clouddock-drag-'));
+  dragDirectories.add(stage);
+  try{
+    const file=path.join(stage,name);
+    await downloadTree(sftp,remote,file);
+    getSftp(context,id);
+    const token=randomUUID();
+    dragItems.set(token,{owner:context.win.webContents.id,id,file});
+    return token;
+  }catch(e){await fsp.rm(stage,{recursive:true,force:true});dragDirectories.delete(stage);throw e;}
+});
+register('sftp:start-drag',(context,id,token)=>{
+  getSftp(context,id);
+  const item=dragItems.get(token);
+  if(!item||item.owner!==context.win.webContents.id||item.id!==id)throw Error('下载缓存已失效，请重新拖动。');
+  context.win.webContents.startDrag({file:item.file,icon:nativeImage.createFromPath(path.join(__dirname,'assets/clouddock-icon.png')).resize({width:32,height:32})});
 });
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(()=>{
@@ -340,4 +400,5 @@ else app.whenReady().then(()=>{
   createWindow();
   app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length) createWindow();});
 });
-app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
+// Closing the final client window exits on macOS too; other windows stay independent.
+app.on('window-all-closed',()=>app.quit());
