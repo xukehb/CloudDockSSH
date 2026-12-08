@@ -82,6 +82,7 @@ function createWindow(profileId, autoConnect=false){
   win.webContents.on('will-navigate',e=>e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_wc,_perm,cb)=>cb(false));
   win.on('closed',()=>{
+    context.aiRun?.abort();
     windows.delete(key);
     for(const session of context.sessions.values())close(context,session);
     context.permittedFiles.clear();
@@ -175,7 +176,7 @@ async function connect(context,input,secret,token,size,savedAuth){
   const {win,permittedFiles}=context;
   const p=profile(input), client=new Client(), id=randomUUID();
   if(win.isDestroyed())throw Error('窗口已关闭。');
-  const s={id,client,ready:false,sftp:null,shell:null};
+  const s={id,client,profile:p,ready:false,sftp:null,shell:null};
   context.sessions.set(id,s);
   const phase=message=>emit(context,'connection:phase',{id,tabId:size?.tabId,message});
   phase('正在准备认证信息…');
@@ -385,6 +386,7 @@ register('sftp:start-drag',(context,id,token)=>{
   if(!item||item.owner!==context.win.webContents.id||item.id!==id)throw Error('下载缓存已失效，请重新拖动。');
   context.win.webContents.startDrag({file:item.file,icon:nativeImage.createFromPath(path.join(__dirname,'assets/clouddock-icon.png')).resize({width:32,height:32})});
 });
+require('./ai-main.cjs')({app,safeStorage,dialog,register,emit,windows,getSession,storeProfile});
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(()=>{
   app.on('second-instance',()=>{
