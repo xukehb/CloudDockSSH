@@ -305,3 +305,6 @@ main {grid-template-columns:var(--sidebar-width,298px) 8px minmax(0,1fr)}
 #aiPanelSplitter:hover,#aiPanelSplitter:focus-visible {background:#162d2a}
 .resizing-columns,.resizing-columns * {cursor:col-resize!important;user-select:none!important}
 #aiPanel {max-width:calc(100vw - var(--sidebar-width,298px) - 8px)}
+
+/* Native Windows title bars leave less content height; scroll the rail instead of overlapping its footer. */
+#profiles {max-height:100%;overflow:auto}

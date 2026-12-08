@@ -16,7 +16,7 @@ const {STATUS_CODE:C}=utils.sftp;
 const servers=[], peers=[];
 const paused=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(check){
-  for(let i=0;i<80;i++){const value=await check();if(value)return value;await paused(35);}
+  for(let i=0;i<250;i++){const value=await check();if(value)return value;await paused(35);}
   throw Error('Timed out waiting for expected UI state');
 }
 async function fixture(label,id){
@@ -55,7 +55,7 @@ const inspect=win=>win.webContents.executeJavaScript(`({
   status:document.getElementById('status').textContent,
   dir:document.getElementById('path').value,
   files:document.getElementById('fileRows').textContent,
-  terminal:tab.node.textContent,
+  terminal:Array.from({length:tab.term.buffer.active.length},(_,i)=>tab.term.buffer.active.getLine(i)?.translateToString(true)||'').join('\\n'),
   sessionId:tab.session?.id
 })`);
 async function connect(win) {

@@ -29,7 +29,9 @@ jobs:
       - name: Install Linux desktop dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 gnome-keyring libsecret-1-0 libgtk-3-0 libnss3 libxss1 libxtst6 libasound2 libgbm1 libfuse2
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - name: Install Electron runtime (optional host native addons are intentionally omitted)
+        run: node node_modules/electron/install.js
       - run: node scripts/ci-command.cjs unit
       - name: Linux desktop and real keyring tests
         if: runner.os == 'Linux'
