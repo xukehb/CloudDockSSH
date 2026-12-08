@@ -6,7 +6,7 @@ async function run(command,args,extra={}){
   const write=chunk=>{process.stdout.write(chunk);output=(output+chunk.toString()).slice(-18000);};child.stdout.on('data',write);child.stderr.on('data',write);
   child.on('error',reject);child.on('exit',code=>{
    if(code!==0){
-    const escaped=output.slice(-12000).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
+    const escaped=output.slice(-3000).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
     console.log('::error title=Desktop CI failure::'+escaped);reject(Error('CI command failed: '+command+' (exit '+code+')'));
    }else resolve();
   });
