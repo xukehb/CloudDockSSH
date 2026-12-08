@@ -23,7 +23,7 @@
   const move=y=>{
     const {available,min,max}=bounds();
     ratio=Math.max(min,Math.min(max,y-panels.getBoundingClientRect().top-splitter.offsetHeight/2))/available;
-    apply();
+    apply();persist();
   };
   splitter.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
@@ -37,6 +37,7 @@
     if(splitter.hasPointerCapture(e.pointerId))splitter.releasePointerCapture(e.pointerId);
   };
   for(const name of ['pointerup','pointercancel','lostpointercapture'])splitter.addEventListener(name,finish);
+  window.addEventListener('blur',()=>{pointer=null;document.body.classList.remove('resizing-panels');persist();});
   splitter.addEventListener('dblclick',()=>{ratio=.5;apply();persist();});
   splitter.addEventListener('keydown',e=>{
     if(!['ArrowUp','ArrowDown','Home','End','Enter'].includes(e.key))return;

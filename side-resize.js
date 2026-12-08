@@ -27,13 +27,14 @@
     });
     handle.addEventListener('pointermove',e=>{
       if(pointer!==e.pointerId)return;
-      state[kind]=clamp(kind==='sidebar'?e.clientX-main.getBoundingClientRect().left-4:innerWidth-e.clientX,limits(kind));apply();
+      state[kind]=clamp(kind==='sidebar'?e.clientX-main.getBoundingClientRect().left-4:innerWidth-e.clientX,limits(kind));apply();persist(kind);
     });
     const finish=e=>{
       if(pointer!==e.pointerId)return;pointer=null;document.body.classList.remove('resizing-columns');persist(kind);
       if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);
     };
     for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(event,finish);
+    window.addEventListener('blur',()=>{pointer=null;document.body.classList.remove('resizing-columns');persist(kind);});
     handle.addEventListener('dblclick',()=>{state[kind]=null;apply();persist(kind);});
     handle.addEventListener('keydown',e=>{
       if(!['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;e.preventDefault();

@@ -12,7 +12,7 @@ function run(name){return new Promise((resolve,reject)=>{
  child.stdout.on('data',x=>process.stdout.write(x));child.stderr.on('data',x=>process.stderr.write(x));
  child.on('error',e=>{clearTimeout(timer);reject(e);});
  child.on('exit',code=>{clearTimeout(timer);child.stdout.destroy();child.stderr.destroy();
- for(const entry of fs.readdirSync(os.tmpdir()))if(entry.startsWith('clouddock-')&&!before.has(entry)){try{fs.rmSync(path.join(os.tmpdir(),entry),{recursive:true,force:true});}catch{}}
+ for(const entry of fs.readdirSync(os.tmpdir()))if(entry.startsWith('clouddock-')&&!before.has(entry)&&fs.lstatSync(path.join(os.tmpdir(),entry)).isDirectory()){try{fs.rmSync(path.join(os.tmpdir(),entry),{recursive:true,force:true});}catch{}}
  if(code===0)resolve();else reject(Error(name+' exited '+code));});
 });}
 (async()=>{for(const name of names)await run(name);})().catch(e=>{console.error(e.message);process.exitCode=1;});
