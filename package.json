@@ -11,7 +11,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "build:mac": "electron-packager . --platform=darwin --out=dist --overwrite --ignore='^/(dist|test|scripts|design-system)(/|$)' --app-bundle-id=local.clouddock.ssh --icon=assets/clouddock.icns"
+    "build:mac": "node scripts/build-mac.cjs",
+    "sign:mac": "node scripts/sign-mac.cjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",
