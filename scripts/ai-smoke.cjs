@@ -12,6 +12,7 @@ const dir=fs.mkdtempSync(join(tmpdir(),'clouddock-ai-smoke-'));
 app.setPath('userData',dir);
 // Avoid real Keychain access in automated tests; production uses Electron safeStorage.
 safeStorage.isEncryptionAvailable=()=>true;
+if(process.platform==='linux')safeStorage.getSelectedStorageBackend=()=> 'gnome_libsecret';
 safeStorage.encryptString=value=>Buffer.from('fixture:'+value.split('').reverse().join(''));
 safeStorage.decryptString=value=>value.toString().slice(8).split('').reverse().join('');
 let approve=true,requests=[],mode='add';

@@ -5,7 +5,7 @@ const subscribe=(channel)=>(onData)=>{ipcRenderer.on(channel,(_event,...payload)
 contextBridge.exposeInMainWorld('dock',{
   aiSettings:invoke('ai:settings'),aiSave:invoke('ai:save'),aiDeleteKey:invoke('ai:delete-key'),aiModels:invoke('ai:models'),aiTest:invoke('ai:test'),
   aiSend:invoke('ai:send'),aiStop:invoke('ai:stop'),aiClear:invoke('ai:clear'),onAI:subscribe('ai:event'),
-  macTitlebar:process.platform==='darwin',
+  macTitlebar:process.platform==='darwin',platform:process.platform,security:invoke('config:security'),
   newWindow:invoke('window:new'),initialProfile:invoke('window:profile'),forgetCredential:invoke('config:forget'),
   onProfilesChanged:subscribe('config:changed'),
   profiles:invoke('config:list'),recentHosts:invoke('config:recent'),save:invoke('config:save'),remove:invoke('config:delete'),
@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('dock',{
   prepareDrag:invoke('sftp:prepare-drag'),startDrag:invoke('sftp:start-drag'),
   dropUpload:(id,dir,files)=>{
     const paths=files.map(file=>webUtils.getPathForFile(file));
-    if(paths.some(p=>!p)) throw Error('请从 Finder 拖入本机文件。');
+    if(paths.some(p=>!p)) throw Error('请从系统文件管理器拖入本机文件。');
     return ipcRenderer.invoke('sftp:upload-drop',id,dir,paths);
   },
   onData:subscribe('terminal:chunk'),onStatus:subscribe('session:status'),

@@ -2,7 +2,7 @@
 const {randomBytes,createCipheriv,createDecipheriv}=require('node:crypto');
 const key=randomBytes(32);
 const storage={
-  isEncryptionAvailable:()=>true,
+  isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,
   encryptString(s){
     const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv);
     const data=Buffer.concat([cipher.update(s,'utf8'),cipher.final()]);

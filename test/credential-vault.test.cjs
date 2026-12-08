@@ -23,3 +23,15 @@ test('no plaintext fallback without macOS Keychain',()=>{
   assert.throws(()=>createVault(storage,'linux').seal(p,{secret:'test'}),/不可用/);
   assert.throws(()=>createVault({...storage,isEncryptionAvailable:()=>false},'darwin').seal(p,{secret:'test'}),/不可用/);
 });
+test('Windows DPAPI supports Windows absolute private-key paths and password storage',()=>{
+ const v=createVault(storage,'win32'),q={...p,auth:'key'},value={secret:'fixture-passphrase',keyPath:'C:\\Users\\fixture\\.ssh\\id_ed25519'};
+ assert.deepEqual(v.open(q,v.seal(q,value)),value);
+ assert.throws(()=>v.seal(q,{secret:'',keyPath:'relative\\key'}),/路径/);
+ assert.deepEqual(v.open(p,v.seal(p,{secret:'fixture'})),{secret:'fixture'});
+});
+test('Linux only accepts genuine OS keyring, never basic_text/unknown fallback',()=>{
+ for(const backend of ['gnome_libsecret','kwallet','kwallet5','kwallet6']){
+  const v=createVault({...storage,getSelectedStorageBackend:()=>backend},'linux');assert.deepEqual(v.open(p,v.seal(p,{secret:'fixture'})),{secret:'fixture'});
+ }
+ for(const backend of ['basic_text','unknown'])assert.throws(()=>createVault({...storage,getSelectedStorageBackend:()=>backend},'linux').seal(p,{secret:'fixture'}),/不可用/);
+});

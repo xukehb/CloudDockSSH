@@ -1,17 +1,14 @@
 'use strict';
 
-const {isAbsolute}=require('node:path');
+const paths=require('node:path');
+const {requireStorage}=require('./secure-storage.cjs');
 const scope=p=>JSON.stringify([p.id,p.host,p.port,p.username,p.auth]);
 
 function createVault(storage, platform=process.platform){
-  function requireVault(){
-    // Never use an insecure fallback or a plaintext credential file.
-    if(platform!=='darwin'||!storage.isEncryptionAvailable())
-      throw Error('macOS 钥匙串不可用。没有保存认证信息。');
-  }
+  const requireVault=()=>requireStorage(storage,platform);
   function validate(p,value){
     if(!value||typeof value.secret!=='string'||value.secret.length>8192)throw Error('认证记录不完整。');
-    if(p.auth==='key'&&(typeof value.keyPath!=='string'||value.keyPath.length>4096||!isAbsolute(value.keyPath)))
+    if(p.auth==='key'&&(typeof value.keyPath!=='string'||value.keyPath.length>4096||!(platform==='win32'?paths.win32:paths.posix).isAbsolute(value.keyPath)))
       throw Error('本机私钥路径无效。');
     return p.auth==='key'?{secret:value.secret,keyPath:value.keyPath}:{secret:value.secret};
   }

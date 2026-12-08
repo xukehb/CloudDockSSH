@@ -170,7 +170,7 @@ function credentialControls(){
   const input=readForm();
   const matches=!!p?.remembered&&p.host===input.host.trim().toLowerCase()&&p.port===Number(input.port)&&
     p.username===input.username.trim()&&p.auth===input.auth;
-  q('rememberRow').hidden=!api.macTitlebar;
+  q('rememberRow').hidden=false;
   q('savedAuthActions').hidden=!matches;
   q('forgetCredential').disabled=tab.connecting;
   q('editProfile').disabled=!p;
@@ -191,7 +191,7 @@ q('forgetCredential').onclick=editorAction(async()=>{
 });
 function select(p){
   selectedId=p?.id;keyToken=undefined;q('keyname').textContent='未选择';
-  q('rememberCredential').checked=api.macTitlebar;
+  q('rememberCredential').checked=true;
   for(const [name,value] of Object.entries({label:'',host:'',port:22,username:'',auth:'password',...p})){
     if(name!=='id' && field(name))field(name).value=value;
   }
@@ -444,8 +444,8 @@ function renderFiles(target=tab){
     };
     if(file.kind==='file'||file.kind==='dir'){
       add('下载',()=>fileTask(target,async()=>{if(await api.download(id,data.current,file.name))message('已下载 '+file.name,false,target);}));
-      const out=add('拖出',()=>message('按住「拖出」拖到 Finder；首次需等待下载准备完成。',false,target));
-      out.draggable=true;out.title='拖到 Finder 下载（首次需等待准备）';
+      const out=add('拖出',()=>message('按住「拖出」拖到 系统文件管理器；首次需等待下载准备完成。',false,target));
+      out.draggable=true;out.title='拖到 系统文件管理器 下载（首次需等待准备）';
       let tokenPromise;
       const prepare=()=>{
         if(!tokenPromise)tokenPromise=api.prepareDrag(id,data.current,file.name).catch(e=>{tokenPromise=null;throw e;});
@@ -460,7 +460,7 @@ function renderFiles(target=tab){
         const token=await prepare();
         if(target.session?.id!==id)return;
         await api.startDrag(id,token);
-        message('拖出已准备好；可放到 Finder。若已松开鼠标，请再次拖动。',false,target);
+        message('拖出已准备好；可放到 系统文件管理器。若已松开鼠标，请再次拖动。',false,target);
       });
     }
     add('改名',()=>editRemote('rename',target,data.current,file));
@@ -476,7 +476,7 @@ function renderFiles(target=tab){
       if(target.busy){e.preventDefault();return;}
       e.dataTransfer.effectAllowed='move';
       e.dataTransfer.setData(remoteMime,JSON.stringify({id,dir:data.current,name:file.name}));
-      message('拖到远程文件夹或「上一级」移动；拖到 Finder 请使用「拖出」。',false,target);
+      message('拖到远程文件夹或「上一级」移动；拖到 系统文件管理器 请使用「拖出」。',false,target);
     };
     if(file.kind==='dir')bindRemoteDrop(row,()=>join(data.current,file.name),target);
   }

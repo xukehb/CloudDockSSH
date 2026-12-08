@@ -14,7 +14,7 @@ async function fixture(t){
   const resolve=p=>path.join(remote,p);
   const wrap=fn=>(...args)=>{const cb=args.pop();Promise.resolve().then(()=>fn(...args)).then(x=>cb(null,x),e=>{if(e.code==='ENOENT')e.code=2;cb(e);});};
   const sftp={
-    realpath:wrap(async p=>'/'+path.relative(await fsp.realpath(remote),await fsp.realpath(resolve(p)))),
+    realpath:wrap(async p=>'/'+path.relative(await fsp.realpath(remote),await fsp.realpath(resolve(p))).split(path.sep).join('/')),
     lstat:wrap(p=>fsp.lstat(resolve(p))),
     readdir:wrap(async p=>Promise.all((await fsp.readdir(resolve(p))).map(async filename=>({filename,attrs:await fsp.lstat(resolve(path.posix.join(p,filename)))})))),
     mkdir:wrap((p,options)=>fsp.mkdir(resolve(p),options)),
@@ -49,7 +49,7 @@ test('rename and move refuse existing destinations, missing parents and descenda
   assert.equal(await moveRemote(sftp,'/from','a.txt','/from','renamed.txt'),true);
   await assert.rejects(moveRemote(sftp,'/from','renamed.txt','/from','b.txt'),/同名/);
   await assert.rejects(moveRemote(sftp,'/','from','/from/sub'),/子目录/);
-  await fsp.symlink('from/sub',path.join(remote,'alias'));
+  await fsp.symlink('from/sub',path.join(remote,'alias'),'dir');
   await assert.rejects(moveRemote(sftp,'/','from','/alias'),/子目录/);
   await assert.rejects(moveRemote(sftp,'/from','renamed.txt','/missing'));
   await assert.rejects(moveRemote(sftp,'/from','../b.txt','/to'));
@@ -62,11 +62,11 @@ test('recursive deletion never follows symlinks; transfers reject symlinks and s
   await fsp.mkdir(path.join(remote,'keep'));
   await fsp.writeFile(path.join(remote,'keep/secret'),'preserve');
   await fsp.mkdir(path.join(remote,'remove/sub'),{recursive:true});
-  await fsp.symlink('../../keep',path.join(remote,'remove/sub/link'));
-  await fsp.symlink('keep',path.join(remote,'link'));
+  await fsp.symlink('../../keep',path.join(remote,'remove/sub/link'),'dir');
+  await fsp.symlink('keep',path.join(remote,'link'),'dir');
   assert.equal((await listing(sftp,'/')).files.find(f=>f.name==='link').kind,'link');
   await assert.rejects(downloadTree(sftp,'/link',path.join(local,'unsafe')),/符号链接/);
-  await fsp.symlink(path.join(remote,'keep'),path.join(local,'local-link'));
+  await fsp.symlink(path.join(remote,'keep'),path.join(local,'local-link'),'dir');
   await assert.rejects(uploadTree(sftp,path.join(local,'local-link'),'/'),/符号链接/);
   await removeTree(sftp,'/remove');
   assert.equal(await fsp.readFile(path.join(remote,'keep/secret'),'utf8'),'preserve');

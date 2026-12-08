@@ -13,7 +13,7 @@ test('agent gates operations, pins session, redacts keys, maintains bounded turn
   t.after(()=>{AI.chat=originalChat;AI.execCommand=originalExec;fs.rmSync(dir,{recursive:true,force:true});});
   const handlers={},events=[],approvals=[],saved=[],calls=[];
   const app=new EventEmitter();app.whenReady=()=>Promise.resolve();app.getPath=()=>dir;
-  const storage={isEncryptionAvailable:()=>true,encryptString:x=>Buffer.from(x.split('').reverse().join('')),decryptString:x=>x.toString().split('').reverse().join('')};
+  const storage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,encryptString:x=>Buffer.from(x.split('').reverse().join('')),decryptString:x=>x.toString().split('').reverse().join('')};
   const session={id:'original-session',profile:{host:'example.invalid',port:22,username:'dev'},client:{}};
   const context={win:{isDestroyed:()=>false}},windows=new Map([[1,context]]);
   let allow=true,stale=false,stopAtApproval=false;
@@ -63,7 +63,7 @@ test('agent gates operations, pins session, redacts keys, maintains bounded turn
 test('API Key persists across reload, empty saves and provider changes; only confirmed deletion removes it',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-key-persist-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  let encryptions=0,confirm=false;
- const storage={isEncryptionAvailable:()=>true,encryptString:x=>{encryptions++;return Buffer.from('encrypted:'+x.split('').reverse().join(''));},decryptString:x=>x.toString().slice(10).split('').reverse().join('')};
+ const storage={isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,encryptString:x=>{encryptions++;return Buffer.from('encrypted:'+x.split('').reverse().join(''));},decryptString:x=>x.toString().slice(10).split('').reverse().join('')};
  const create=async()=>{
   const handlers={},app=new EventEmitter();app.whenReady=()=>Promise.resolve();app.getPath=()=>dir;
   install({app,safeStorage:storage,register:(name,fn)=>handlers[name]=fn,emit:()=>{},windows:new Map(),getSession:()=>{},storeProfile:()=>{},dialog:{showErrorBox:()=>{},showMessageBox:async()=>({response:confirm?1:0})}});
@@ -91,7 +91,7 @@ test('data consent remembered per window/model/endpoint/key/target; action appro
  const handlers={},app=new EventEmitter();app.whenReady=()=>Promise.resolve();app.getPath=()=>dir;
  const session=id=>({id,client:{},profile:{host:id==='other'?'other.invalid':'fixture.invalid',port:22,username:'dev'}});
  let privacy=0,commands=0,calls=0,permit=true,doExec=false;
- install({app,safeStorage:{isEncryptionAvailable:()=>true,encryptString:x=>Buffer.from(x),decryptString:x=>x.toString()},register:(name,fn)=>handlers[name]=fn,emit:()=>{},windows:new Map(),getSession:(_c,id)=>sessions.get(id),storeProfile:()=>{},dialog:{showErrorBox:()=>{},showMessageBox:async(_w,options)=>{
+ install({app,safeStorage:{isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,encryptString:x=>Buffer.from(x),decryptString:x=>x.toString()},register:(name,fn)=>handlers[name]=fn,emit:()=>{},windows:new Map(),getSession:(_c,id)=>sessions.get(id),storeProfile:()=>{},dialog:{showErrorBox:()=>{},showMessageBox:async(_w,options)=>{
   if(options.title==='AI 运维数据确认'){privacy++;return {response:permit?1:0};}commands++;return {response:0};
  }}});
  // Reuse stable sessions, as the real application does.
@@ -118,7 +118,7 @@ test('damaged AI settings never prompt repeatedly or overwrite existing credenti
  for(const source of ['{"entries":{"custom":{"encryptedKey":"PRESERVE"}',JSON.stringify({provider:'custom',entries:[]}),JSON.stringify({provider:'custom',entries:{custom:{provider:'custom',url:'file:///bad',encryptedKey:'PRESERVE'}}})]){
   const file=path.join(dir,'ai-settings.json');fs.writeFileSync(file,source);
   const app=new EventEmitter(),handlers={};let dialogs=0,encryptions=0;app.whenReady=()=>Promise.resolve();app.getPath=()=>dir;
-  install({app,safeStorage:{isEncryptionAvailable:()=>true,encryptString:()=>{encryptions++;return Buffer.from('new');}},register:(name,fn)=>handlers[name]=fn,emit:()=>{},windows:new Map(),getSession:()=>{},storeProfile:()=>{},dialog:{showErrorBox:()=>dialogs++,showMessageBox:async()=>{dialogs++;return {response:1};}}});
+  install({app,safeStorage:{isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,encryptString:()=>{encryptions++;return Buffer.from('new');}},register:(name,fn)=>handlers[name]=fn,emit:()=>{},windows:new Map(),getSession:()=>{},storeProfile:()=>{},dialog:{showErrorBox:()=>dialogs++,showMessageBox:async()=>{dialogs++;return {response:1};}}});
   await Promise.resolve();
   assert.throws(()=>handlers['ai:settings'](),/阻止覆盖/);
   assert.throws(()=>handlers['ai:save']({},{provider:'custom',url:'https://fixture.invalid/v1',key:'new-key'}),/阻止覆盖/);

@@ -28,7 +28,7 @@ module.exports=function installAI({app,safeStorage,dialog,register,emit,windows,
     const c=AI.config(input),old=settings.entries[c.provider];
     let key=AI.secret(input.key||'');
     if(!key&&old?.encryptedKey&&old.url===c.url&&old.protocol===c.protocol){
-      try{key=safeStorage.decryptString(Buffer.from(old.encryptedKey,'base64'));}
+      try{require('./secure-storage.cjs').requireStorage(safeStorage);key=safeStorage.decryptString(Buffer.from(old.encryptedKey,'base64'));}
       catch{throw Error('无法解锁模型 Key，请重新输入。');}
     }
     if(!key)throw Error('请输入 API Key。修改 URL 或协议后需要重新输入 Key。');
@@ -46,7 +46,7 @@ module.exports=function installAI({app,safeStorage,dialog,register,emit,windows,
     const c=AI.config(input),old=settings.entries[c.provider];
     const key=AI.secret(input.key||'');let encryptedKey;
     if(key){
-      if(!safeStorage.isEncryptionAvailable()||safeStorage.getSelectedStorageBackend?.()==='basic_text')throw Error('系统安全存储不可用，未保存 Key。');
+      require('./secure-storage.cjs').requireStorage(safeStorage);
       encryptedKey=safeStorage.encryptString(key).toString('base64');
     }else{
       // An empty password field means KEEP, never delete; preserve the exact blob.

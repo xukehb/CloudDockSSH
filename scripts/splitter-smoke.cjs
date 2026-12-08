@@ -36,7 +36,7 @@ app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-loa
   win.setSize(1250,800);await pause(120);
   await run(`document.getElementById('panelSplitter').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
   await pause(100);assert.equal((await state()).value,50);
-  fs.writeFileSync('/tmp/clouddock-splitter.png',(await win.webContents.capturePage()).toPNG());
+  fs.writeFileSync(path.join(os.tmpdir(),'clouddock-splitter.png'),(await win.webContents.capturePage()).toPNG());
   console.log('Splitter passed: real mouse drag, terminal row fit, keyboard bounds, persistence after reload, minimum window, double-click reset.');
   clearTimeout(timer);app.exit(0);
  }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}

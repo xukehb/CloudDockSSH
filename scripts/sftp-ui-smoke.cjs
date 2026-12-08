@@ -62,10 +62,10 @@ app.once('browser-window-created',(_e,win)=>{
         q('fileRows').rows[0].dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));await waitUI();
       })()`);
       // Synthetic browser File objects intentionally have no filesystem path.
-      assert.match(await run("q('notice').textContent"),/Finder/);
+      assert.match(await run("q('notice').textContent"),/系统文件管理器/);
       await run(`message('单击文件夹进入 · 双击名称改名 · 文件夹支持递归上传下载',false)`);
       const image=await win.webContents.capturePage();
-      fs.writeFileSync('/tmp/clouddock-sftp-ui.png',image.toPNG());
+      fs.writeFileSync(require('node:path').join(require('node:os').tmpdir(),'clouddock-sftp-ui.png'),image.toPNG());
       console.log('SFTP renderer smoke passed: navigation, double-click rename, conflicts, move/drop, download, delete, drag bridge, synthetic upload rejection.');
       clearTimeout(timer);app.exit(0);
     }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}

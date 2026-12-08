@@ -106,6 +106,7 @@ register('window:profile',context=>{
   return p?{...publicProfile(p),autoConnect:context.autoConnect}:null;
 });
 register('config:list',()=>publicProfiles());
+register('config:security',()=>require('./secure-storage.cjs').storageStatus(safeStorage));
 register('config:recent',()=>recentHosts());
 function storeProfile(input,{reuse=false,credential}={}){
   const normalized=profile(input);
@@ -120,7 +121,7 @@ function storeProfile(input,{reuse=false,credential}={}){
   let blob;
   if(credential){
     try{blob=vault.seal(p,credential);}
-    catch{throw Error('无法安全保存认证信息。请允许访问 macOS 钥匙串，或取消勾选后只保存配置。');}
+    catch{throw Error('无法安全保存认证信息。请解锁系统安全存储，或取消勾选后只保存配置。');}
   }
   const old=state.profiles, oldCredentials=state.credentials;
   state.profiles=[...old.filter(x=>x.id!==p.id),p].sort((a,b)=>a.label.localeCompare(b.label));
@@ -134,7 +135,7 @@ function storeProfile(input,{reuse=false,credential}={}){
 }
 register('config:save',(context,input,options)=>{
   let credential;
-  if(options?.remember===true&&process.platform==='darwin'){
+  if(options?.remember===true){
     if(input?.auth==='key'&&options.keyToken){
       const keyPath=context.permittedFiles.get(options.keyToken);
       if(!keyPath)throw Error('请重新选择本机私钥。');
@@ -259,7 +260,7 @@ async function connect(context,input,secret,token,size,savedAuth){
     if(!s.shell && !s.sftp) throw Error('身份验证成功，但服务器没有开放终端或 SFTP。');
     s.ready=true;phase('安全连接已建立');
     let savedProfile,profileSaveFailed=false,credentialSaveFailed=false;
-    const remember=!savedAuth&&size?.rememberCredential===true&&process.platform==='darwin';
+    const remember=!savedAuth&&size?.rememberCredential===true;
     if(size?.saveProfile===true||remember){
       try{savedProfile=storeProfile(p,{reuse:true});}
       catch{profileSaveFailed=true;}
@@ -283,7 +284,7 @@ register('session:connect-saved',(context,id,size)=>{
   if(!p||!credentialRecord(p.id))throw Error('请先连接一次并勾选「记住认证信息」。');
   let auth;
   try{auth=vault.open(p,credentialRecord(p.id));}
-  catch{throw Error('无法从 macOS 钥匙串解锁认证信息，请手动连接。');}
+  catch{throw Error('无法从系统安全存储解锁认证信息，请手动连接；已保存的加密记录没有删除。');}
   return connect(context,p,auth.secret,null,size,auth);
 });
 register('session:disconnect',(context,id)=>close(context,context.sessions.get(id)));

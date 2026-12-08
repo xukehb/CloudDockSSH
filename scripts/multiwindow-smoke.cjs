@@ -71,7 +71,7 @@ async function test(){
   const path=require.resolve('../credential-vault.cjs');
   const real=require(path);
   const {storage}=require('./vault-fixture.cjs');
-  require.cache[path].exports={createVault:()=>real.createVault(storage,'darwin')};
+  require.cache[path].exports={createVault:()=>real.createVault(storage,process.platform)};
   require('../main.cjs');
   const manager=await wait(()=>BrowserWindow.getAllWindows()[0]);
   await wait(()=>manager.webContents.executeJavaScript("document.querySelector('[data-id=alpha]')?.textContent"));
