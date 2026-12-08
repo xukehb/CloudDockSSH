@@ -155,6 +155,7 @@ function controls(){
   credentialControls();
 }
 function auth(){
+  window.dockDropdowns?.refresh();
   const key=field('auth').value==='key';
   q('keyrow').hidden=!key;
   q('secretLabel').textContent=key?'私钥口令（如有）':'密码';

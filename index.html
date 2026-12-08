@@ -11,6 +11,10 @@
 <script defer src="node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script defer src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
 <script defer src="ui.js"></script>
+<script defer src="splitter.js"></script>
+<script defer src="ai-ui.js"></script>
+<script defer src="dropdowns.js"></script>
+<script defer src="side-resize.js"></script>
 </head>
 <body>
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -27,7 +31,7 @@
 </svg>
 <header><div class="branding"><span class="mark"><img src="assets/clouddock-icon.png" alt="" width="44" height="44"></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="disconnect" disabled>断开</button></div></header>
 <main>
-<aside aria-label="服务器配置">
+<aside id="serverSidebar" aria-label="服务器配置">
 <div class="side-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>服务器</h2><button id="new" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>添加服务器</button></div>
 <label id="searchBox" class="search" hidden><span class="sr-only">搜索已保存的服务器</span><input id="serverSearch" type="search" placeholder="搜索名称、用户或主机" autocomplete="off"></label>
 <div class="server-list-area"><nav id="profiles" aria-label="已保存的服务器"></nav>
@@ -35,6 +39,7 @@
 </div>
 <div class="sidebar-footer">
 <div id="serverPagination" class="server-pagination" aria-label="服务器列表分页" hidden><button id="serverPrev" type="button" aria-label="上一页服务器">上一页</button><span id="serverPageInfo" role="status" aria-live="polite"></span><button id="serverNext" type="button" aria-label="下一页服务器">下一页</button></div>
+<div class="ai-launchers"><button id="openAI" type="button">✦ AI 智能运维</button><button id="openSettings" type="button" title="模型与 Agent 设置" aria-label="模型与 Agent 设置">⚙ 设置</button></div>
 <button id="editProfile" type="button" disabled>编辑所选服务器</button><p class="hint">双击服务器连接，点「新标签」另开终端。</p>
 </div>
 <dialog id="configEditor" aria-labelledby="configTitle">
@@ -54,10 +59,12 @@
 </form>
 </dialog>
 </aside>
+<div id="sidebarSplitter" class="vertical-splitter" role="separator" tabindex="0" aria-label="调整服务器侧栏宽度" aria-orientation="vertical" aria-controls="serverSidebar" title="左右拖动调整侧栏宽度，双击恢复默认"><span></span></div>
 <section class="workspace" aria-label="当前会话">
 <div class="tab-toolbar"><div id="sessionTabs" role="tablist" aria-label="连接标签页"></div><button id="newTab" type="button" title="新建连接标签页" aria-label="新建连接标签页">+</button></div>
 <div class="session-panels" id="sessionPanels" role="tabpanel">
 <section class="terminal-panel"><div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>终端</h2><span id="terminalState" class="panel-badge">SSH · 未连接</span></div><div id="terminal"></div></section>
+<div id="panelSplitter" role="separator" tabindex="0" aria-label="调整终端高度" aria-orientation="horizontal" aria-controls="terminal file-panel" title="上下拖动调整终端高度；双击恢复均分"><span></span></div>
 <section class="files-panel" id="file-panel">
 <div class="panel-top"><h2><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>远程文件 <span id="fileCount" hidden></span></h2><span id="fileState" class="panel-badge">SFTP · 未连接</span></div>
 <form id="pathbar">
@@ -88,6 +95,30 @@
 <div id="connectionActions" hidden><button type="button" class="primary" id="connectionRetry">重新连接</button><button type="button" id="connectionEdit">修改连接</button><button type="button" id="connectionDismiss">关闭</button></div>
 </div>
 </dialog>
+<dialog id="aiSettingsDialog" aria-labelledby="aiSettingsTitle">
+<form id="aiSettingsForm">
+<div class="panel-top"><h3 id="aiSettingsTitle">模型与 Agent 设置</h3><button id="closeAISettings" type="button" aria-label="关闭设置">×</button></div>
+<p class="hint">配置按供应商分别保存。Key 加密保存在本机，不会回显到界面。</p>
+<label>模型服务 <select id="aiProvider"><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="claude">Claude</option><option value="gemini">Gemini</option><option value="kimi">Kimi</option><option value="custom">自定义接口</option></select></label>
+<div class="pair"><label>API 基础 URL <input id="aiURL" type="url" required maxlength="2048" placeholder="https://example.com/v1"></label><label>接口协议 <select id="aiProtocol"><option value="openai">OpenAI 兼容</option><option value="anthropic">Anthropic Messages</option></select></label></div>
+<label>API Key <input id="aiKey" type="password" autocomplete="off" maxlength="8192" placeholder="输入 Key"></label>
+<div class="ai-key-actions"><span id="aiKeyState" class="hint">尚未保存 Key</span><button id="aiDeleteKey" type="button" class="subtle">删除已保存的 Key</button></div>
+<label>模型 ID <input id="aiModel" list="aiModelOptions" maxlength="200" placeholder="先获取模型，或手动输入模型 ID"><datalist id="aiModelOptions"></datalist></label>
+<div class="form-actions"><button id="fetchAIModels" type="button">获取模型</button><button id="testAIModel" type="button">测试模型</button></div>
+<label>Agent 规则提示词 <textarea id="aiRules" rows="5" maxlength="16000" placeholder="例如：先检查服务状态；生产操作前先备份；回答简洁，说明风险与回滚。"></textarea></label>
+<p class="hint">规则不能取消操作确认。自定义 URL 填 API 基址，不要填 /chat/completions 或 /messages。模型列表取决于 Key 的权限；不支持列表时可手动输入。</p>
+<p id="aiSettingsStatus" role="status" aria-live="polite"></p>
+<div class="form-actions"><button id="saveAISettings" class="primary" type="submit">保存设置</button></div>
+</form></dialog>
+<section id="aiPanel" hidden aria-label="AI 智能运维对话">
+<div id="aiPanelSplitter" class="vertical-splitter" role="separator" tabindex="0" aria-label="调整 AI 对话宽度" aria-orientation="vertical" aria-controls="aiPanel" title="左右拖动调整对话宽度，双击恢复默认"><span></span></div>
+<div class="ai-panel-head"><div><h2>✦ AI 智能运维</h2><p id="aiActiveModel" class="hint">模型：正在读取配置…</p></div><button id="hideAI" type="button" aria-label="收起 AI 对话">×</button></div>
+<div class="ai-context"><label for="aiServer">本轮运维服务器</label><div class="ai-server-row"><select id="aiServer" aria-label="本轮运维服务器"><option value="current">跟随当前终端</option><option value="none">不指定服务器 · 仅对话 / 新增配置</option></select><button id="aiConnectServer" type="button">连接服务器</button></div><div class="ai-target-row"><span id="aiTarget" role="status">SSH：尚未选择服务器</span><button id="aiConfigure" type="button">模型设置</button><button id="clearAIChat" type="button">清空</button></div></div>
+<p class="ai-disclosure">对话和获准命令的输出将发送至所选模型。勿输入密码或私钥。每条命令单独确认。</p>
+<div id="aiMessages" role="log" aria-label="AI 对话记录" aria-live="polite"><div class="ai-welcome"><strong>让 Agent 帮你管理服务器</strong><p>可以说「添加一台服务器」，或连接服务器后说「检查磁盘和内存使用情况」。</p><p>服务器配置、命令及执行结果都会在这里显示。可在上方指定运维服务器，不必切换终端。每轮发送后目标锁定，切换选项不改变已执行的操作。</p></div></div>
+<p id="aiRunStatus" role="status" aria-live="polite"></p>
+<form id="aiChatForm"><label class="sr-only" for="aiTask">运维任务</label><textarea id="aiTask" rows="3" maxlength="16000" required placeholder="描述任务，Enter 发送，Shift+Enter 换行"></textarea><div class="ai-composer-actions"><span class="hint">最多 8 步 / 轮 · 命令限时 60 秒</span><button id="stopAI" type="button" hidden>停止任务</button><button id="sendAI" class="primary" type="submit">发送任务</button></div></form>
+</section>
 <footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.4.2</span></footer>
 </body>
 </html>
