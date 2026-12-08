@@ -75,7 +75,7 @@ app.once('browser-window-created',(_e,win)=>{
       if(process.env.CLOUDDOCK_AI_SETTINGS_PREVIEW)fs.writeFileSync(process.env.CLOUDDOCK_AI_SETTINGS_PREVIEW,(await win.webContents.capturePage()).toPNG());
       assert.ok(requests.every(r=>r.auth==='Bearer fixture-secret'));
       console.log('AI UI/IPC smoke passed: presets, model list, chat test, save without key echo, agent add, denied action, stop, minimum-size layout, settings reopen');
-      clearTimeout(timer);app.quit();
+      clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
     }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
   });
 });

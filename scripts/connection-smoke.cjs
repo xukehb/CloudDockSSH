@@ -70,7 +70,7 @@ app.once('browser-window-created',(_event,win)=>{
         return shown&&!q('connectionDialog').open;
       })()`),true);
       console.log('Connection smoke passed: centered modal without stacked editor, manual and automatic connection, paint-before-IPC, persistent Chinese handshake failure, collapsed technical details, modify action, success cleanup, Escape guard');
-      clearTimeout(timer);app.quit();
+      clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
     }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
   });
 });

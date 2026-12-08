@@ -28,7 +28,7 @@ app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-loa
   assert.equal((await bounds('serverSidebar')).width,298);assert.equal((await bounds('aiPanel')).width,510);
   assert.equal(await run("!document.body.classList.contains('resizing-columns')"),true);
   if(process.env.CLOUDDOCK_SIDE_PREVIEW)fs.writeFileSync(process.env.CLOUDDOCK_SIDE_PREVIEW,(await win.webContents.capturePage()).toPNG());
-  console.log('Side resize passed: real mouse drag on sidebar and AI left edge; terminal fit; persistent widths; narrow-window clamp; keyboard; double-click reset.');clearTimeout(timer);app.quit();
+  console.log('Side resize passed: real mouse drag on sidebar and AI left edge; terminal fit; persistent widths; narrow-window clamp; keyboard; double-click reset.');clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
  }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
 }));
 require('../main.cjs');

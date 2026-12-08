@@ -33,7 +33,7 @@ app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-loa
   let captured;ipcMain.removeHandler('ai:save');ipcMain.handle('ai:save',(_e,input)=>{captured=input;return {provider:'custom',entries:{custom:{...input,hasKey:true}}};});
   await run("q('saveAISettings').click();waitRecovery(()=>!q('aiSettingsDialog').open)");
   assert.equal(captured.clearKey,undefined);
-  console.log('Recovery smoke passed: missing Key blocks before send; input preserved on preflight/error/cancel; controls restored; successful send clears; no latent delete flag in ordinary save.');clearTimeout(timer);app.quit();
+  console.log('Recovery smoke passed: missing Key blocks before send; input preserved on preflight/error/cancel; controls restored; successful send clears; no latent delete flag in ordinary save.');clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
  }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
 }));
 require('../main.cjs');

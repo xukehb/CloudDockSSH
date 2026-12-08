@@ -38,7 +38,7 @@ app.once('browser-window-created',(_e,win)=>{
    }
    win.setSize(1250,800);win.show();win.focus();app.focus({steal:true});await new Promise(r=>setTimeout(r,180));
    if(process.env.CLOUDDOCK_PAGINATION_PREVIEW)writeFileSync(process.env.CLOUDDOCK_PAGINATION_PREVIEW,(await win.webContents.capturePage()).toPNG());
-   console.log('Pagination passed: five per page; navigation; selected item; search reset; empty results; deletion clamp; selected reveal; bottom-pinned footer at normal/minimum sizes');clearTimeout(timer);app.quit();
+   console.log('Pagination passed: five per page; navigation; selected item; search reset; empty results; deletion clamp; selected reveal; bottom-pinned footer at normal/minimum sizes');clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
   }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
  });
 });

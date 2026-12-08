@@ -15,6 +15,6 @@ module.exports={
   category:'System',executableName:'clouddock-ssh',maintainer:'CloudDock SSH <noreply@github.com>',
   synopsis:'SSH, SFTP and AI operations desktop client',
   artifactName:'CloudDock-SSH-${version}-ubuntu-${arch}.${ext}',desktop:{entry:{StartupWMClass:'CloudDock SSH'}}},
- deb:{depends:['libgtk-3-0','libnss3','libxss1','libxtst6','xdg-utils','libatspi2.0-0','libuuid1','libsecret-1-0','libgbm1'],recommends:['gnome-keyring','libfuse2']},
+ deb:{depends:['libgtk-3-0','libasound2 | libasound2t64','libnss3','libxss1','libxtst6','xdg-utils','libatspi2.0-0','libuuid1','libsecret-1-0','libgbm1'],recommends:['gnome-keyring','libfuse2']},
  publish:null
 };

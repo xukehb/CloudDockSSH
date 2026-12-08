@@ -50,7 +50,7 @@ app.once('browser-window-created',(_e,win)=>{
    await run(`(async()=>{for(let i=0;i<100&&!q('aiSettingsDialog').open;i++)await new Promise(r=>setTimeout(r,20));q('aiKey').value='';q('aiModel').value='manual-kept';q('saveAISettings').click();for(let i=0;i<100&&q('saveAISettings').disabled;i++)await new Promise(r=>setTimeout(r,20));})()`);
    assert.equal(await run("q('aiSettingsDialog').open&&q('aiModel').value==='manual-kept'"),true);
    console.log('Dropdown smoke passed: all selects dark; all model options; search; keyboard; manual ID; Escape/outside dismissal; disabled sync; native form changes; viewport bounds; save failure remains open.');
-   clearTimeout(timer);app.quit();
+   clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
   }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
  });
 });

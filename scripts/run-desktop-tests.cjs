@@ -1,10 +1,15 @@
 'use strict';
-const {spawnSync}=require('node:child_process');const path=require('node:path');
+const {spawn}=require('node:child_process');const path=require('node:path');
 const electron=require('electron');
 const names=['ui-smoke','pagination-smoke','connection-smoke','splitter-smoke','side-resize-smoke','dropdowns-smoke','ai-recovery-smoke','ai-target-smoke','ai-smoke','multiwindow-smoke','sftp-ui-smoke','sftp-integration-smoke','window-close-smoke'];
-for(const name of names){
- console.log('=== '+name+' ===');
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
- const result=spawnSync(electron,[path.join(__dirname,name+'.cjs')],{stdio:'inherit',env,timeout:60000});
- if(result.error)throw result.error;if(result.status!==0)process.exit(result.status||1);
-}
+function run(name){return new Promise((resolve,reject)=>{
+ console.log('=== '+name+' ===');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+ // Wait for the Electron parent exit, not inherited helper-pipe EOF (which can
+ // stay open on Windows after a successful test has already terminated).
+ const child=spawn(electron,[path.join(__dirname,name+'.cjs')],{env,stdio:['ignore','pipe','pipe']});
+ const timer=setTimeout(()=>{child.kill();reject(Error(name+' exceeded 60 seconds'));},60000);
+ child.stdout.on('data',x=>process.stdout.write(x));child.stderr.on('data',x=>process.stderr.write(x));
+ child.on('error',e=>{clearTimeout(timer);reject(e);});
+ child.on('exit',code=>{clearTimeout(timer);child.stdout.destroy();child.stderr.destroy();if(code===0)resolve();else reject(Error(name+' exited '+code));});
+});}
+(async()=>{for(const name of names)await run(name);})().catch(e=>{console.error(e.message);process.exitCode=1;});

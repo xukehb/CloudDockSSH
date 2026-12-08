@@ -378,7 +378,7 @@ async function startConnection(p,action,manualState){
     credentialControls();
   }
   if(target.session.profileSaveFailed)message('已连接，但未能保存配置。可重试「保存配置」。',true);
-  else if(target.session.credentialSaveFailed)message('已连接，但钥匙串未能保存凭据，下次仍需手动连接。',true);
+  else if(target.session.credentialSaveFailed)message('已连接，但系统安全存储未能保存凭据，下次仍需手动连接。',true);
   else message('已连接 '+p.host+(target.session.savedProfile?.remembered?' · 已记住认证信息':target.session.savedProfile?' · 已在服务器列表中':''));
   if(tab===target)controls();
   if(target.session.shell)target.term.focus();

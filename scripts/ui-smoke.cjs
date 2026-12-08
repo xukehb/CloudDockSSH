@@ -48,7 +48,7 @@ app.once('browser-window-created',(_event,win)=>{
       }
       assert.deepEqual(result,{initiallyClosed:true,savedWithoutConnecting:true,closedOnSelect:true,hasSaved:true,filtered:true,terminal:true,title:'编辑服务器',key:true,pathDisabled:true,uploadDisabled:true,color:'dark',noHorizontalOverflow:true});
       if(process.env.CLOUDDOCK_UI_PREVIEW)writeFileSync(process.env.CLOUDDOCK_UI_PREVIEW,(await win.webContents.capturePage()).toPNG());
-      console.log('UI smoke passed:',JSON.stringify(result));clearTimeout(timer);app.quit();
+      console.log('UI smoke passed:',JSON.stringify(result));clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
     }catch(error){console.error(error);clearTimeout(timer);app.exit(1);}
   });
 });

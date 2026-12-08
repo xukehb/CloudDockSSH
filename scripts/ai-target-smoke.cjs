@@ -30,7 +30,7 @@ app.once('browser-window-created',(_e,win)=>{
    await run("q('aiServer').value='profile:one';q('aiServer').dispatchEvent(new Event('change'))");
    if(process.env.CLOUDDOCK_TARGET_PREVIEW){win.show();await new Promise(r=>setTimeout(r,150));fs.writeFileSync(process.env.CLOUDDOCK_TARGET_PREVIEW,(await win.webContents.capturePage()).toPNG());}
    for(const size of [[1250,800],[930,620]]){win.setSize(...size);await new Promise(r=>setTimeout(r,100));assert.equal(await run("(()=>{const r=q('aiChatForm').getBoundingClientRect();return r.bottom<=innerHeight-42&&q('aiMessages').clientHeight>35&&document.documentElement.scrollWidth===innerWidth;})()"),true);}
-   console.log('AI target smoke passed: independent model/SSH status; saved server selection; manual authentication; no send while disconnected; explicit session pinning; stale target blocks fallback; no-server chat; minimum-size layout.');clearTimeout(timer);app.quit();
+   console.log('AI target smoke passed: independent model/SSH status; saved server selection; manual authentication; no send while disconnected; explicit session pinning; stale target blocks fallback; no-server chat; minimum-size layout.');clearTimeout(timer);app.quit();setTimeout(()=>app.exit(0),1000);
   }catch(e){console.error(e);clearTimeout(timer);app.exit(1);}
  });
 });
