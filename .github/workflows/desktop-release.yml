@@ -30,28 +30,18 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 gnome-keyring libsecret-1-0 libgtk-3-0 libnss3 libxss1 libxtst6 libasound2 libgbm1 libfuse2
       - run: npm ci
-      - run: npm test
+      - run: node scripts/ci-command.cjs unit
       - name: Linux desktop and real keyring tests
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run -a bash scripts/ci-linux.sh
+        run: node scripts/ci-command.cjs linux-desktop
       - name: Windows desktop and real DPAPI tests
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:CLOUDDOCK_STORAGE_TEST_DIR = Join-Path $env:RUNNER_TEMP "clouddock-storage"
-          $env:CLOUDDOCK_STORAGE_TEST_MODE = "write"
-          & node_modules/.bin/electron.cmd scripts/native-storage-smoke.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:CLOUDDOCK_STORAGE_TEST_MODE = "read"
-          & node_modules/.bin/electron.cmd scripts/native-storage-smoke.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run test:desktop
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: node scripts/ci-command.cjs windows-desktop
       - name: Build native packages
-        run: npm run build:${{ matrix.target }}
+        run: node scripts/ci-command.cjs build-${{ matrix.target }}
       - name: Verify packaged application
         shell: bash
-        run: node scripts/verify-desktop-package.cjs
+        run: node scripts/ci-command.cjs verify
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: desktop-${{ matrix.target }}

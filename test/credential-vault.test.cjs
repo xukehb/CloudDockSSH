@@ -19,8 +19,8 @@ test('private-key path and passphrase round trip without reading or copying the 
   assert.deepEqual(v.open(q,v.seal(q,value)),value);
   assert.throws(()=>v.seal(q,{secret:'',keyPath:'relative'}),/路径/);
 });
-test('no plaintext fallback without macOS Keychain',()=>{
-  assert.throws(()=>createVault(storage,'linux').seal(p,{secret:'test'}),/不可用/);
+test('no plaintext fallback without OS secure storage',()=>{
+  assert.throws(()=>createVault({...storage,getSelectedStorageBackend:()=> 'basic_text'},'linux').seal(p,{secret:'test'}),/不可用/);
   assert.throws(()=>createVault({...storage,isEncryptionAvailable:()=>false},'darwin').seal(p,{secret:'test'}),/不可用/);
 });
 test('Windows DPAPI supports Windows absolute private-key paths and password storage',()=>{
