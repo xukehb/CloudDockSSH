@@ -36,7 +36,8 @@ app.once('browser-window-created',(_e,win)=>{
    for(const size of [[1250,800],[930,620]]){
     win.setSize(...size);await new Promise(r=>setTimeout(r,100));
     await run("q('aiModel').scrollIntoView({block:'center'});q('aiModel').parentElement.querySelector('button').click()");
-    assert.equal(await run("(()=>{const r=document.querySelector(':popover-open').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;})()"),true);
+    const viewport=await run("(()=>{const r=document.querySelector(':popover-open').getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:innerWidth,height:innerHeight};})()");
+    assert.ok(viewport.top>=0&&viewport.bottom<=viewport.height&&viewport.left>=0&&viewport.right<=viewport.width,JSON.stringify(viewport));
     await run("window.dockDropdowns.close()");
    }
    await run("q('aiProtocol').parentElement.querySelector('button').click();q('aiURL').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");

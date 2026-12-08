@@ -9,13 +9,19 @@
   }
   function position(c){
     const r=c.wrap.getBoundingClientRect(),gap=6,pad=12;
-    const below=innerHeight-r.bottom-gap-pad,above=r.top-gap-pad;
+    const vw=document.documentElement.clientWidth||innerWidth,vh=innerHeight;
+    const width=Math.min(Math.max(150,r.width),vw-pad*2);
+    const anchorTop=Math.max(pad,Math.min(vh-pad,r.top));
+    const anchorBottom=Math.max(pad,Math.min(vh-pad,r.bottom));
+    const below=Math.max(0,vh-anchorBottom-gap-pad),above=Math.max(0,anchorTop-gap-pad);
     const up=below<190&&above>below;
-    c.panel.style.width=Math.max(150,Math.min(r.width,innerWidth-2*pad))+'px';
-    c.panel.style.left=Math.max(pad,Math.min(r.left,innerWidth-r.width-pad))+'px';
-    c.panel.style.maxHeight=Math.max(80,Math.min(310,up?above:below))+'px';
-    c.panel.style.top=(up?'auto':r.bottom+gap+'px');
-    c.panel.style.bottom=(up?innerHeight-r.top+gap+'px':'auto');
+    c.panel.style.width=width+'px';
+    c.panel.style.left=Math.max(pad,Math.min(r.left,vw-width-pad))+'px';
+    c.panel.style.maxHeight=Math.min(310,Math.max(above,below),vh-pad*2)+'px';
+    c.panel.style.bottom='auto';c.panel.style.top=pad+'px';
+    const height=c.panel.getBoundingClientRect().height;
+    const wanted=up?anchorTop-gap-height:anchorBottom+gap;
+    c.panel.style.top=Math.max(pad,Math.min(wanted,vh-height-pad))+'px';
   }
   function highlight(c,index){
     c.active=index;

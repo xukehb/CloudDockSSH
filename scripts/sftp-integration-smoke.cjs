@@ -29,7 +29,7 @@ function serve(sftp){
   const handle=(n,v)=>{const h=Buffer.alloc(4);h.writeUInt32BE(++seq);handles.set(seq,v);sftp.handle(n,h);};
   const get=h=>handles.get(h.readUInt32BE(0));
   const on=(event,fn)=>sftp.on(event,(id,...args)=>Promise.resolve().then(()=>fn(id,...args)).catch(e=>sftp.status(id,e.code==='ENOENT'?C.NO_SUCH_FILE:C.FAILURE,e.message)));
-  on('REALPATH',async(id,p)=>{const actual=await fsp.realpath(localPath(p));sftp.name(id,[{filename:'/'+path.relative(await fsp.realpath(remote),actual),attrs:attrs(await fsp.stat(actual))}]);});
+  on('REALPATH',async(id,p)=>{const actual=await fsp.realpath(localPath(p));sftp.name(id,[{filename:'/'+path.relative(await fsp.realpath(remote),actual).split(path.sep).join('/'),attrs:attrs(await fsp.stat(actual))}]);});
   on('LSTAT',async(id,p)=>sftp.attrs(id,attrs(await fsp.lstat(localPath(p)))));
   on('STAT',async(id,p)=>sftp.attrs(id,attrs(await fsp.stat(localPath(p)))));
   on('OPENDIR',async(id,p)=>handle(id,{entries:await fsp.readdir(localPath(p)),p}));
