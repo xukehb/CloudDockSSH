@@ -22,6 +22,10 @@
     const height=c.panel.getBoundingClientRect().height;
     const wanted=up?anchorTop-gap-height:anchorBottom+gap;
     c.panel.style.top=Math.max(pad,Math.min(wanted,vh-height-pad))+'px';
+    // Chromium can reflow a long option after moving the top-layer popup. Clamp
+    // against its final height, not only the pre-placement measurement.
+    const placed=c.panel.getBoundingClientRect();
+    if(placed.bottom>innerHeight-pad)c.panel.style.top=Math.max(pad,placed.top-(placed.bottom-innerHeight+pad))+'px';
   }
   function highlight(c,index){
     c.active=index;
@@ -67,6 +71,7 @@
     panel.popover='manual';list.id=id;list.role='listbox';panel.append(note,list);wrap.append(panel);
     anchor.setAttribute('role','combobox');anchor.setAttribute('aria-haspopup','listbox');anchor.setAttribute('aria-controls',id);anchor.setAttribute('aria-expanded','false');
     const c={id,wrap,anchor,panel,note,list,values,select,items:[],filtered:[],active:-1};controls.push(c);
+    new ResizeObserver(()=>{if(opened===c)position(c);}).observe(panel);
     anchor.addEventListener('keydown',e=>{
       if(e.isComposing)return;
       const isOpen=opened===c;
