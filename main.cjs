@@ -9,7 +9,7 @@ const UI=path.join(__dirname,'index.html');
 const windows=new Map();
 const dragDirectories=new Set();
 const dragItems=new Map();
-app.on('will-quit',()=>{for(const dir of dragDirectories)fs.rmSync(dir,{recursive:true,force:true});});
+app.on('will-quit',()=>{for(const dir of dragDirectories){try{fs.rmSync(dir,{recursive:true,force:true});}catch{/* Windows may still hold an OS drag handle; never block application exit. */}}});
 const vault=require('./credential-vault.cjs').createVault(safeStorage);
 let state={profiles:[], hosts:{}, credentials:{}};
 const credentialRecord=id=>Object.hasOwn(state.credentials,id)?state.credentials[id]:null;

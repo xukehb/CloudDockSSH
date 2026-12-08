@@ -31,7 +31,7 @@ const server=http.createServer(async(req,res)=>{
   res.end(JSON.stringify({choices:[{message:{content}}]}));
 });
 const timer=setTimeout(()=>{console.error('AI smoke timeout');app.exit(1);},25000);
-app.on('will-quit',()=>{server.closeAllConnections();server.close();fs.rmSync(dir,{recursive:true,force:true});});
+app.on('will-quit',()=>{server.closeAllConnections();server.close();require('./cleanup-fixture.cjs')(dir);});
 app.once('browser-window-created',(_e,win)=>{
   const errors=[];win.webContents.on('preload-error',(_e,_p,error)=>errors.push(error.message));
   win.webContents.once('did-finish-load',async()=>{

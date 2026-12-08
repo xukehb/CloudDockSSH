@@ -8,7 +8,7 @@ const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const profileDir=mkdtempSync(join(tmpdir(),'clouddock-ui-'));
 app.setPath('userData',profileDir);
-app.on('will-quit',()=>{try{rmSync(profileDir,{recursive:true,force:true});}catch{}});
+app.on('will-quit',()=>{try{require('./cleanup-fixture.cjs')(profileDir);}catch{}});
 const timer=setTimeout(()=>{console.error('UI smoke test timed out');app.exit(1);},15000);
 app.once('browser-window-created',(_event,win)=>{
   const errors=[];

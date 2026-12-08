@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const dir=mkdtempSync(join(tmpdir(),'clouddock-pagination-'));
 app.setPath('userData',dir);
 writeFileSync(join(dir,'profiles.json'),JSON.stringify({profiles:Array.from({length:12},(_,i)=>({id:'p'+i,label:'测试服务器 '+String(i+1).padStart(2,'0'),host:'server'+i+'.invalid',username:'dev',port:22,auth:'password'})),hosts:{}}));
-app.on('will-quit',()=>rmSync(dir,{recursive:true,force:true}));
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),15000);
 app.once('browser-window-created',(_e,win)=>{
  win.webContents.setBackgroundThrottling(false);

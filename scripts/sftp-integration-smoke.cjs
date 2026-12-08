@@ -50,7 +50,7 @@ function serve(sftp){
   on('CLOSE',async(id,h)=>{await get(h)?.file?.close();handles.delete(h.readUInt32BE(0));sftp.status(id,C.OK);});
 }
 const timer=setTimeout(()=>app.exit(1),20000);
-app.on('will-quit',()=>{for(const peer of peers)peer.end();server?.close();fs.rmSync(root,{recursive:true,force:true});});
+app.on('will-quit',()=>{for(const peer of peers)peer.end();server?.close();require('./cleanup-fixture.cjs')(root);});
 (async()=>{
   server=new Server({hostKeys:[key]},conn=>{
     peers.push(conn);conn.on('error',()=>{});

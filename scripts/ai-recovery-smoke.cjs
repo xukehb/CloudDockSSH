@@ -1,6 +1,6 @@
 'use strict';
 const {app,ipcMain,dialog}=require('electron'),fs=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path'),assert=require('node:assert/strict');
-const dir=fs.mkdtempSync(join(tmpdir(),'clouddock-recovery-'));app.setPath('userData',dir);app.on('will-quit',()=>fs.rmSync(dir,{recursive:true,force:true}));
+const dir=fs.mkdtempSync(join(tmpdir(),'clouddock-recovery-'));app.setPath('userData',dir);app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),15000);let mode='missing',requests=0,rejectPending;
 app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-load',async()=>{
  const run=s=>win.webContents.executeJavaScript(s);

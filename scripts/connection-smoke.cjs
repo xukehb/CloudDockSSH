@@ -10,7 +10,7 @@ assert.deepEqual(appIcon.getSize(),{width:1024,height:1024});
 assert.equal(appIcon.toBitmap()[3],0,'app icon must retain transparent outer corners');
 const dir=mkdtempSync(join(tmpdir(),'clouddock-connection-'));
 app.setPath('userData',dir);
-app.on('will-quit',()=>rmSync(dir,{recursive:true,force:true}));
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),15000);
 app.once('browser-window-created',(_event,win)=>{
   win.webContents.setBackgroundThrottling(false);

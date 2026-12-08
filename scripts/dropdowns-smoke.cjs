@@ -2,7 +2,7 @@
 const {app}=require('electron');
 const fs=require('node:fs');const {tmpdir}=require('node:os');const {join}=require('node:path');const assert=require('node:assert/strict');
 const dir=fs.mkdtempSync(join(tmpdir(),'clouddock-dropdowns-'));app.setPath('userData',dir);
-app.on('will-quit',()=>fs.rmSync(dir,{recursive:true,force:true}));
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),20000);
 app.once('browser-window-created',(_e,win)=>{
  win.webContents.once('did-finish-load',async()=>{

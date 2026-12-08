@@ -2,7 +2,7 @@
 const {app,ipcMain}=require('electron');const fs=require('node:fs');const {tmpdir}=require('node:os');const {join}=require('node:path');const assert=require('node:assert/strict');
 const dir=fs.mkdtempSync(join(tmpdir(),'clouddock-ai-target-'));app.setPath('userData',dir);
 fs.writeFileSync(join(dir,'profiles.json'),JSON.stringify({profiles:[{id:'one',label:'开发服务器',host:'dev.invalid',username:'dev',port:22,auth:'password'},{id:'two',label:'生产服务器',host:'prod.invalid',username:'ops',port:2222,auth:'key'}],hosts:{}}));
-app.on('will-quit',()=>fs.rmSync(dir,{recursive:true,force:true}));const timer=setTimeout(()=>app.exit(1),20000);
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));const timer=setTimeout(()=>app.exit(1),20000);
 const sent=[];let finish;
 app.once('browser-window-created',(_e,win)=>{
  win.webContents.once('did-finish-load',async()=>{

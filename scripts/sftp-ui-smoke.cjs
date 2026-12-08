@@ -7,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-sftp-ui-'));
 app.setPath('userData',temp);
-app.on('will-quit',()=>fs.rmSync(temp,{recursive:true,force:true}));
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(temp));
 const timer=setTimeout(()=>app.exit(1),20000);
 const calls=[];
 app.once('browser-window-created',(_e,win)=>{

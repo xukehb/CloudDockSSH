@@ -15,7 +15,7 @@ app.on('will-quit',()=>{
     assert.equal(BrowserWindow.getAllWindows().length,0);
     console.log('Window close passed: closing one window preserves the other; final window exits the app');
   }catch(e){console.error(e);process.exitCode=1;}
-  clearTimeout(timeout);rmSync(dir,{recursive:true,force:true});
+  clearTimeout(timeout);require('./cleanup-fixture.cjs')(dir);
 });
 require('../main.cjs');
 (async()=>{

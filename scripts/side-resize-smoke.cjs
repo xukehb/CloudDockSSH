@@ -1,6 +1,6 @@
 'use strict';
 const {app}=require('electron'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-side-resize-'));app.setPath('userData',dir);app.on('will-quit',()=>fs.rmSync(dir,{recursive:true,force:true}));
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-side-resize-'));app.setPath('userData',dir);app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),20000),pause=ms=>new Promise(r=>setTimeout(r,ms));
 app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-load',async()=>{
  const run=code=>win.webContents.executeJavaScript(code);

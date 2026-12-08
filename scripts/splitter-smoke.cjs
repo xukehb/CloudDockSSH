@@ -6,7 +6,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-splitter-'));
 app.setPath('userData',dir);
-app.on('will-quit',()=>fs.rmSync(dir,{recursive:true,force:true}));
+app.on('will-quit',()=>require('./cleanup-fixture.cjs')(dir));
 const timer=setTimeout(()=>app.exit(1),20000);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 app.once('browser-window-created',(_e,win)=>win.webContents.once('did-finish-load',async()=>{

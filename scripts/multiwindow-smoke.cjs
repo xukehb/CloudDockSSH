@@ -201,4 +201,4 @@ test().then(()=>{
   console.log('Multiwindow passed: two SSH/PTYS and SFTP sessions; isolated cross-window IPC; close isolation; recent-host prefill; auto-save; live profile sync; offline encrypted save/forget; same-window tabs; background output isolation; tab switching, failed connection and close isolation');
   clearTimeout(timeout);app.quit();
 },e=>{console.error(e);clearTimeout(timeout);app.exit(1);});
-app.on('will-quit',()=>{for(const peer of peers)peer.end();for(const s of servers)s.close();rmSync(dir,{recursive:true,force:true});});
+app.on('will-quit',()=>{for(const peer of peers)peer.end();for(const s of servers)s.close();require('./cleanup-fixture.cjs')(dir);});
