@@ -29,7 +29,7 @@
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M20 10a8 8 0 1 0 .1 4"/></symbol>
 </svg>
-<header><div class="branding"><span class="mark"><img src="assets/clouddock-icon.png" alt="" width="44" height="44"></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="disconnect" disabled>断开</button></div></header>
+<header><div class="branding"><span class="mark"><img src="assets/clouddock-icon.png" alt="" width="44" height="44"></span><div><h1>CloudDock <span>SSH</span></h1><p>云端服务器工作台</p></div></div><div class="state"><span id="endpoint" hidden></span><span class="status-badge"><span id="dot"></span><span id="status" role="status">未连接</span></span><button id="newWindow" type="button" title="新建连接窗口"><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>新窗口</button><button id="reconnectSSH" type="button" hidden>重新连接</button><button id="disconnect" disabled>断开</button></div></header>
 <main>
 <aside id="serverSidebar" aria-label="服务器配置">
 <div class="side-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>服务器</h2><button id="new" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>添加服务器</button></div>
@@ -105,20 +105,21 @@
 <div class="ai-key-actions"><span id="aiKeyState" class="hint">尚未保存 Key</span><button id="aiDeleteKey" type="button" class="subtle">删除已保存的 Key</button></div>
 <label>模型 ID <input id="aiModel" list="aiModelOptions" maxlength="200" placeholder="先获取模型，或手动输入模型 ID"><datalist id="aiModelOptions"></datalist></label>
 <div class="form-actions"><button id="fetchAIModels" type="button">获取模型</button><button id="testAIModel" type="button">测试模型</button></div>
-<label>Agent 规则提示词 <textarea id="aiRules" rows="5" maxlength="16000" placeholder="例如：先检查服务状态；生产操作前先备份；回答简洁，说明风险与回滚。"></textarea></label>
-<p class="hint">规则不能取消操作确认。自定义 URL 填 API 基址，不要填 /chat/completions 或 /messages。模型列表取决于 Key 的权限；不支持列表时可手动输入。</p>
+<label>Agent 规则提示词 <textarea id="aiRules" rows="4" maxlength="16000" placeholder="例如：先检查服务状态；生产操作前先备份；回答简洁，说明风险与回滚。"></textarea></label>
+<p class="hint">自定义 URL 填 API 基址，不要填 /chat/completions 或 /messages。模型列表取决于 Key 的权限；不支持列表时可手动输入。</p>
 <p id="aiSettingsStatus" role="status" aria-live="polite"></p>
-<div class="form-actions"><button id="saveAISettings" class="primary" type="submit">保存设置</button></div>
+<div class="form-actions ai-settings-footer"><button id="cancelAISettings" type="button">取消</button><button id="saveAISettings" class="primary" type="submit">保存设置</button></div>
 </form></dialog>
 <section id="aiPanel" hidden aria-label="AI 智能运维对话">
 <div id="aiPanelSplitter" class="vertical-splitter" role="separator" tabindex="0" aria-label="调整 AI 对话宽度" aria-orientation="vertical" aria-controls="aiPanel" title="左右拖动调整对话宽度，双击恢复默认"><span></span></div>
-<div class="ai-panel-head"><div><h2>✦ AI 智能运维</h2><p id="aiActiveModel" class="hint">模型：正在读取配置…</p></div><button id="hideAI" type="button" aria-label="收起 AI 对话">×</button></div>
-<div class="ai-context"><label for="aiServer">本轮运维服务器</label><div class="ai-server-row"><select id="aiServer" aria-label="本轮运维服务器"><option value="current">跟随当前终端</option><option value="none">不指定服务器 · 仅对话 / 新增配置</option></select><button id="aiConnectServer" type="button">连接服务器</button></div><div class="ai-target-row"><span id="aiTarget" role="status">SSH：尚未选择服务器</span><button id="aiConfigure" type="button">模型设置</button><button id="clearAIChat" type="button">清空</button></div></div>
-<p class="ai-disclosure">对话和获准命令的输出将发送至所选模型。勿输入密码或私钥。每条命令单独确认。</p>
+<div class="ai-panel-head"><div class="ai-head-title"><h2>✦ AI 智能运维</h2><p id="aiActiveModel" class="hint">模型：正在读取配置…</p></div><div class="ai-head-actions"><button id="aiConfigure" type="button" title="模型与 Agent 设置">设置</button><button id="aiHistoryButton" type="button">记录</button><button id="clearAIChat" type="button" title="清空当前对话">清空</button><button id="hideAI" type="button" aria-label="收起 AI 对话">×</button></div></div>
+<div class="ai-context"><div class="ai-server-row"><select id="aiServer" aria-label="本轮运维服务器"><option value="current">跟随当前终端</option><option value="none">不指定服务器 · 仅对话 / 新增配置</option></select><button id="aiConnectServer" type="button">连接服务器</button></div><div class="ai-target-row"><span id="aiTarget" role="status">SSH：尚未选择服务器</span></div></div>
+<div class="ai-disclosure ai-mode-bar"><label class="ai-auto-toggle"><input id="aiAutoApprove" type="checkbox" checked><span>全部允许（免弹窗）</span></label><span id="aiModeHint" class="ai-mode-hint">自动执行 · 勿发密码/私钥</span></div>
 <div id="aiMessages" role="log" aria-label="AI 对话记录" aria-live="polite"><div class="ai-welcome"><strong>让 Agent 帮你管理服务器</strong><p>可以说「添加一台服务器」，或连接服务器后说「检查磁盘和内存使用情况」。</p><p>服务器配置、命令及执行结果都会在这里显示。可在上方指定运维服务器，不必切换终端。每轮发送后目标锁定，切换选项不改变已执行的操作。</p></div></div>
 <p id="aiRunStatus" role="status" aria-live="polite"></p>
 <form id="aiChatForm"><label class="sr-only" for="aiTask">运维任务</label><textarea id="aiTask" rows="3" maxlength="16000" required placeholder="描述任务，Enter 发送，Shift+Enter 换行"></textarea><div class="ai-composer-actions"><span class="hint">最多 8 步 / 轮 · 命令限时 60 秒</span><button id="stopAI" type="button" hidden>停止任务</button><button id="sendAI" class="primary" type="submit">发送任务</button></div></form>
 </section>
-<footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.5.0</span></footer>
+<dialog id="aiHistoryDialog" aria-label="本地任务记录"><div class="panel-top"><h3>本地任务记录 · 原始内容</h3><button id="closeAIHistory" type="button">关闭</button></div><p class="hint">保存在 ai-tasks.json；记录不自动作为新任务执行，重连也不重放命令。包含原始敏感信息，请保管本机账户。</p><div id="aiHistoryList"></div><button id="deleteAIHistory" type="button" class="subtle">清除全部本地记录</button></dialog>
+<footer><span class="footer-caption">工作台</span><span id="notice" role="status">添加服务器并保存，之后双击连接。</span><progress id="progress" max="100" aria-label="上传进度" hidden></progress><span class="build">V0.6.0</span></footer>
 </body>
 </html>

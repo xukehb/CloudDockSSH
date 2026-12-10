@@ -1,7 +1,7 @@
 'use strict';
 const {spawn}=require('node:child_process');const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const electron=require('electron');
-const names=['ui-smoke','pagination-smoke','connection-smoke','splitter-smoke','side-resize-smoke','dropdowns-smoke','ai-recovery-smoke','ai-target-smoke','ai-smoke','multiwindow-smoke','sftp-ui-smoke','sftp-integration-smoke','window-close-smoke'];
+const names=['ui-smoke','pagination-smoke','connection-smoke','splitter-smoke','side-resize-smoke','dropdowns-smoke','ai-recovery-smoke','ai-target-smoke','ai-smoke','ai-live-history-smoke','multiwindow-smoke','sftp-ui-smoke','sftp-integration-smoke','window-close-smoke'];
 function run(name){return new Promise((resolve,reject)=>{
  const before=new Set(fs.readdirSync(os.tmpdir()));
  console.log('=== '+name+' ===');const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;

@@ -14,14 +14,27 @@
     el('aiKey').placeholder=settings.entries[current].hasKey?'已保存 · 留空保留（修改 URL/协议须重新填写）':'输入 API Key';
     el('aiModelOptions').replaceChildren();window.dockDropdowns?.refresh();status('');
   }
-  function activeLabel(){const c=settings?.entries[settings.provider];el('aiActiveModel').textContent=c?.hasKey&&c.model?'模型已配置：'+settings.provider+' · '+c.model:'模型未配置 · 请在设置中保存模型和 Key';}
+  function syncAutoApprove(value){
+    const on=value!==false;
+    const box=el('aiAutoApprove');
+    if(box)box.checked=on;
+    el('aiModeHint').textContent=on?'自动执行 · 勿发密码/私钥':'逐条弹窗确认 · 勿发密码/私钥';
+    document.querySelector('.ai-mode-bar')?.classList.toggle('manual',!on);
+  }
+  function activeLabel(){const c=settings?.entries[settings.provider];el('aiActiveModel').textContent=c?.hasKey&&c.model?'模型已配置：'+settings.provider+' · '+c.model:'模型未配置 · 请在设置中保存模型和 Key';syncAutoApprove(settings?.autoApprove);}
+  el('aiAutoApprove').onchange=async()=>{
+    const on=el('aiAutoApprove').checked;syncAutoApprove(on);
+    try{if(api.aiSetAutoApprove)settings=await api.aiSetAutoApprove(on);}catch(e){append('system',err(e));}
+  };
   async function openSettings(){
     if(dialog.open)return;
-    try{settings=await api.aiSettings();drafts={};current=settings.provider;render();activeLabel();dialog.showModal();}
+    try{settings=await api.aiSettings();drafts={};current=settings.provider;render();activeLabel();dialog.showModal();el(settings.entries[current]?.hasKey?'aiModel':'aiKey')?.focus();}
     catch(e){append('system',err(e));}
   }
   el('openSettings').onclick=openSettings;el('aiConfigure').onclick=openSettings;
-  el('closeAISettings').onclick=()=>{if(!settingsBusy){dialog.close();el('aiKey').value='';drafts={};}};
+  const closeSettings=()=>{if(!settingsBusy){dialog.close();el('aiKey').value='';drafts={};}};
+  el('closeAISettings').onclick=closeSettings;
+  if(el('cancelAISettings'))el('cancelAISettings').onclick=closeSettings;
   dialog.addEventListener('cancel',e=>{if(settingsBusy)e.preventDefault();else{el('aiKey').value='';drafts={};}});
   el('aiProvider').onchange=()=>{drafts[current]=read();current=el('aiProvider').value;render();};
   function lock(value){settingsBusy=value;for(const x of el('aiSettingsForm').querySelectorAll('input,select,textarea,button'))x.disabled=value;}
@@ -38,20 +51,125 @@
     if(!settings.entries[current].hasKey)return;
     task(async()=>{settings=await api.aiDeleteKey(current);drafts={};render();activeLabel();status(settings.entries[current].hasKey?'已保留保存的 Key。':'Key 已删除。请重新填写并保存后使用对话。');});
   };
-  function append(role,text){
+  const welcomeMarkup=el('aiMessages').querySelector('.ai-welcome')?.cloneNode(true);
+  function copyButton(getText,label='复制'){
+    const btn=document.createElement('button');btn.type='button';btn.className='ai-copy-btn';btn.textContent=label;
+    btn.onclick=async()=>{
+      try{await navigator.clipboard.writeText(getText());btn.textContent='已复制';btn.classList.add('copied');setTimeout(()=>{btn.textContent=label;btn.classList.remove('copied');},1400);}
+      catch{btn.textContent='复制失败';setTimeout(()=>{btn.textContent=label;},1400);}
+    };
+    return btn;
+  }
+  function renderInline(parent,text){
+    const token=/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;let last=0,m;
+    while((m=token.exec(text))){
+      if(m.index>last)parent.append(document.createTextNode(text.slice(last,m.index)));
+      const node=document.createElement(m[1]!==undefined?'code':'strong');
+      node.textContent=m[1]!==undefined?m[1]:m[2];
+      parent.append(node);last=m.index+m[0].length;
+    }
+    if(last<text.length)parent.append(document.createTextNode(text.slice(last)));
+  }
+  function renderMarkdown(text){
+    const wrap=document.createElement('div');wrap.className='ai-md';
+    const lines=String(text||'').replace(/\r\n/g,'\n').split('\n');
+    let i=0;
+    while(i<lines.length){
+      const line=lines[i];
+      const fence=/^```([\w.+-]*)\s*$/.exec(line);
+      if(fence){
+        const lang=fence[1]||'code';const codeLines=[];i++;
+        while(i<lines.length&&!/^```\s*$/.test(lines[i])){codeLines.push(lines[i]);i++;}
+        if(i<lines.length)i++;
+        const codeText=codeLines.join('\n');
+        const block=document.createElement('div');block.className='ai-code-block';
+        const bar=document.createElement('div');bar.className='ai-code-head';
+        const tag=document.createElement('span');tag.textContent=lang;
+        bar.append(tag,copyButton(()=>codeText));
+        const pre=document.createElement('pre');const code=document.createElement('code');code.textContent=codeText;pre.append(code);
+        block.append(bar,pre);wrap.append(block);continue;
+      }
+      if(!line.trim()){i++;continue;}
+      const heading=/^(#{1,3})\s+(.+)$/.exec(line);
+      if(heading){
+        const h=document.createElement('div');h.className='ai-md-h ai-md-h'+heading[1].length;
+        renderInline(h,heading[2]);wrap.append(h);i++;continue;
+      }
+      if(/^\s*[-*]\s+/.test(line)){
+        const ul=document.createElement('ul');
+        while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){
+          const li=document.createElement('li');renderInline(li,lines[i].replace(/^\s*[-*]\s+/,''));ul.append(li);i++;
+        }
+        wrap.append(ul);continue;
+      }
+      if(/^\s*\d+\.\s+/.test(line)){
+        const ol=document.createElement('ol');
+        while(i<lines.length&&/^\s*\d+\.\s+/.test(lines[i])){
+          const li=document.createElement('li');renderInline(li,lines[i].replace(/^\s*\d+\.\s+/,''));ol.append(li);i++;
+        }
+        wrap.append(ol);continue;
+      }
+      const paraLines=[];
+      while(i<lines.length&&lines[i].trim()&&!/^```/.test(lines[i])&&!/^#{1,3}\s+/.test(lines[i])&&!/^\s*[-*]\s+/.test(lines[i])&&!/^\s*\d+\.\s+/.test(lines[i])){
+        paraLines.push(lines[i]);i++;
+      }
+      const p=document.createElement('p');
+      paraLines.forEach((pl,idx)=>{if(idx>0)p.append(document.createElement('br'));renderInline(p,pl);});
+      wrap.append(p);
+    }
+    return wrap;
+  }
+  function append(role,text,label){
     const log=el('aiMessages'),nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<70;
-    const box=document.createElement('article'),title=document.createElement('h4'),body=document.createElement('pre');
-    box.className='ai-message '+role;
-    const name=document.createElement('span'),time=document.createElement('time');
-    name.textContent=({user:'你',assistant:'AGENT',system:'系统提示',action:'操作审批',result:'执行结果'})[role]||role;
-    const now=new Date();time.dateTime=now.toISOString();time.textContent=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});title.append(name,time);
-    body.textContent=text;box.append(title);
+    const box=document.createElement('article'),title=document.createElement('h4');
+    box.className='ai-message '+role+(role==='action'&&label==='自动执行'?' auto':'');
+    const name=document.createElement('span'),meta=document.createElement('span'),time=document.createElement('time');
+    meta.className='ai-msg-meta';
+    name.textContent=label||({user:'你',assistant:'AGENT',system:'系统提示',action:'操作审批',result:'执行结果'})[role]||role;
+    const now=new Date();time.dateTime=now.toISOString();time.textContent=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    if(role==='action'||role==='result'){
+      const copyVal=role==='action'?(text.split('\n').find(l=>l.startsWith('$ '))?.slice(2)||text):text;
+      meta.append(copyButton(()=>copyVal),time);
+    }else meta.append(time);
+    title.append(name,meta);box.append(title);
     if(role==='user'){
       const target=document.createElement('div');target.className='ai-message-target';target.textContent='服务器 · '+lockedTarget;target.title=lockedTarget;box.append(target);
     }
-    box.append(body);log.querySelector('.ai-welcome')?.remove();log.append(box);
+    if(role==='assistant'){box.append(renderMarkdown(text));}
+    else{const body=document.createElement('pre');body.textContent=text;box.append(body);}
+    log.querySelector('.ai-welcome')?.remove();log.append(box);
     if(nearBottom||role==='user')log.scrollTop=log.scrollHeight;
   }
+  const live=new Map();
+  function liveText(role,text,step){
+    const id=role+':'+step;let node=live.get(id);
+    if(!node){node=document.createElement('article');node.className='ai-message '+(role==='preview'?'assistant':'result')+' ai-live';const title=document.createElement('h4');title.textContent=role==='preview'?'AGENT · 实时回复（尚未完成）':'SSH · 实时输出';const pre=document.createElement('pre');node.append(title,pre);el('aiMessages').querySelector('.ai-welcome')?.remove();el('aiMessages').append(node);live.set(id,node);}
+    const log=el('aiMessages'),follow=log.scrollHeight-log.scrollTop-log.clientHeight<100;
+    node.querySelector('pre').textContent=text;if(follow)log.scrollTop=log.scrollHeight;
+  }
+  function clearLive(role){for(const [id,node]of live)if(!role||id.startsWith(role+':')){node.remove();live.delete(id);}}
+  function replyPreview(raw){
+    if(!raw.trimStart().startsWith('{'))return raw;
+    const match=raw.match(/"text"\s*:\s*"((?:[^"\\]|\\.)*)/s);
+    if(!match)return '';
+    try{return JSON.parse('"'+match[1].replace(/\\$/,'')+'"');}catch{return '';}
+  }
+  async function showHistory(){
+    try{
+      const records=await api.aiHistory();el('aiHistoryList').replaceChildren();
+      for(const task of records.slice().reverse()){
+        const details=document.createElement('details'),title=document.createElement('summary'),pre=document.createElement('pre');
+        title.textContent=task.startedAt+' · '+task.target+' · '+({completed:'已结束',running:'进行中',interrupted:'意外中断',failed:'失败',stopped:'已停止',rejected:'已拒绝',limit:'达到步数上限'}[task.status]||task.status)+' · '+task.prompt;
+        pre.textContent=task.events.map(e=>'['+e.at+'] '+e.role+'\n'+e.text).join('\n\n');
+        const copy=copyButton(()=>pre.textContent,'复制原始记录');details.append(title,copy,pre);el('aiHistoryList').append(details);
+      }
+      if(!records.length)el('aiHistoryList').textContent='暂无本地任务记录。';
+      if(!el('aiHistoryDialog').open)el('aiHistoryDialog').showModal();
+    }catch(e){append('system',err(e));}
+  }
+  el('aiHistoryButton').onclick=showHistory;
+  el('closeAIHistory').onclick=()=>el('aiHistoryDialog').close();
+  el('deleteAIHistory').onclick=async()=>{if(!window.confirm('永久清除全部本地任务记录？当前对话不受影响。'))return;try{await api.aiHistoryClear();await showHistory();}catch(e){append('system',err(e));}};
   function paintRun(){
     const node=el('aiRunStatus');node.classList.toggle('running',busy);node.classList.toggle('stopping',stopping);node.classList.toggle('failed',!!runError&&!busy);
     const seconds=runStarted?Math.floor((Date.now()-runStarted)/1000):0;
@@ -59,16 +177,20 @@
     el('aiTask').placeholder=busy?'Agent 正在处理本轮任务…': '描述任务，Enter 发送，Shift+Enter 换行';
     el('sendAI').textContent=busy?'处理中…':'发送任务';
   }
-  api.onAI(({role,text})=>{
-    if(role==='user'){sendAccepted=true;el('aiTask').value='';append(role,text);}
+  api.onAI(({role,text,label,step})=>{
+    if(role==='preview'){const preview=replyPreview(text);if(preview)liveText(role,preview,step);return;}
+    if(role==='output'){liveText(role,text,step);return;}
+    if(role==='assistant'||role==='action')clearLive('preview');
+    if(role==='result')clearLive('output');
+    if(role==='user'){clearLive();sendAccepted=true;el('aiTask').value='';append(role,text,label);}
     else if(role==='status'){if(text)runPhase=text;paintRun();}
     else{
       if(role==='system')eventError=text;
-      append(role,text);
+      append(role,text,label);
     }
   });
   function setBusy(value){
-    busy=value;el('sendAI').disabled=value;el('aiTask').disabled=value;el('stopAI').hidden=!value;el('stopAI').disabled=false;el('stopAI').textContent='停止任务';el('clearAIChat').disabled=value;
+    busy=value;el('sendAI').disabled=value;el('aiTask').disabled=value;el('stopAI').hidden=!value;el('stopAI').disabled=false;el('stopAI').textContent='停止任务';el('clearAIChat').disabled=value;el('aiAutoApprove').disabled=value;
     el('aiChatForm').setAttribute('aria-busy',String(value));paintRun();
   }
   function target(){
@@ -119,14 +241,22 @@
     finally{connectingServer=false;updateTarget();}
   };
   el('openAI').onclick=async()=>{
-    el('aiPanel').hidden=!el('aiPanel').hidden;updateTarget();
+    el('aiPanel').hidden=!el('aiPanel').hidden;window.dockSideResize?.sync?.();updateTarget();
     if(!el('aiPanel').hidden){
       try{settings=await api.aiSettings();activeLabel();}catch(e){el('aiActiveModel').textContent='模型配置读取失败';append('system',err(e));}
       el('aiTask').focus();
     }
   };
-  el('hideAI').onclick=()=>{el('aiPanel').hidden=true;};
-  el('clearAIChat').onclick=async()=>{try{await api.aiClear();el('aiMessages').replaceChildren();append('system','对话已清空。');}catch(e){append('system',err(e));}};
+  api.onStatus?.(({id,message})=>{if(busy){append('system','SSH 会话状态变化：'+message+'。本轮不会自动重连或重放命令。');}updateTarget();});
+  el('hideAI').onclick=()=>{el('aiPanel').hidden=true;window.dockSideResize?.sync?.();};
+  el('clearAIChat').onclick=async()=>{
+    try{
+      await api.aiClear();
+      el('aiMessages').replaceChildren();
+      if(welcomeMarkup)el('aiMessages').append(welcomeMarkup.cloneNode(true));
+      runPhase='';runError='';eventError='';paintRun();
+    }catch(e){append('system',err(e));}
+  };
   el('stopAI').onclick=async()=>{stopping=true;el('stopAI').disabled=true;el('stopAI').textContent='停止中…';paintRun();try{await api.aiStop();}catch(e){stopping=false;el('stopAI').disabled=false;el('stopAI').textContent='停止任务';append('system',err(e));paintRun();}};
   el('aiChatForm').onsubmit=async e=>{
     e.preventDefault();if(busy)return;const text=el('aiTask').value.trim();if(!text)return;
@@ -140,7 +270,7 @@
       const model=settings.entries[settings.provider];
       if(!model?.hasKey||!model.model){runPhase='等待配置模型';append('system','模型未配置完整：请在设置中填写并保存 API Key 和模型。任务内容已保留。');await openSettings();return;}
       runPhase='正在准备 Agent 任务…';paintRun();
-      await api.aiSend({text,sessionId});
+      await api.aiSend({text,sessionId,autoApprove:el('aiAutoApprove').checked});
       if(sendAccepted)el('aiTask').value='';
       runPhase=stopping?'任务已停止':sendAccepted?'本轮已结束':'已取消发送 · 输入已保留';
     }catch(e){el('aiTask').value=text;runError=err(e);if(eventError!==runError)append('system','任务未完成：'+runError+'\n原文已恢复，可修改后重新发送。');}

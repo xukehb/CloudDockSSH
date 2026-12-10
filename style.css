@@ -8,8 +8,8 @@
   --focus: #a9d8ff; --warning: #ffd18b; --error: #ffabb7;
 }
 [hidden] {display:none!important}
-* {box-sizing:border-box}
-body {margin:0; height:100dvh; display:grid; grid-template-rows:68px minmax(0,1fr) 42px; color:var(--ink); background:var(--bg)}
+* {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#3a4c66 transparent}
+body {margin:0; height:100dvh; display:grid; grid-template-rows:56px minmax(0,1fr) 42px; color:var(--ink); background:var(--bg)}
 h1,h2,h3,p {margin:0}
 svg.icon {width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .sprite {position:absolute;width:0;height:0;overflow:hidden}
@@ -70,7 +70,12 @@ button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid
 #fileCount {color:var(--dim);font:10px var(--mono)}
 #pathbar {display:flex;gap:7px;padding:8px 10px;border-bottom:1px solid var(--line);background:#172237}
 #path {flex:1;font-family:var(--mono)}
-#drop {overflow:auto;min-height:0;scroll-padding:4px}
+#drop {overflow:auto;min-height:0;scroll-padding:4px;container-type:inline-size}
+@container (max-width:580px) {
+  #drop th:nth-child(3),#drop td:nth-child(3) {display:none}
+  #drop th:nth-child(2) {width:64px}
+  #drop th:nth-child(4) {width:168px}
+}
 .drop-tip {display:flex;align-items:center;gap:7px;margin:8px 10px;padding:6px 9px;border:1px dashed #49637d;border-radius:7px;color:var(--dim);font-size:11px}
 .drag {outline:2px dashed var(--green);outline-offset:-3px;background:#193b35}
 .drag .drop-tip {color:#e0ffe9;border-color:var(--green)}
@@ -122,7 +127,7 @@ dialog form {display:grid;gap:12px}
 #configEditor h3 {font-size:17px;margin-bottom:3px}
 #configNotice.error {color:var(--error)}
 .sidebar-footer {display:grid;gap:8px;margin:9px 0 16px}
-.sidebar-footer button {justify-self:start}
+.sidebar-footer #editProfile {width:100%}
 
 /* Connection feedback is centered in the client, above any credential editor. */
 #connectionDialog {position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 32px));min-width:0;padding:32px 24px;max-height:calc(100dvh - 32px);overflow:auto;border-color:#4b6a7f;box-shadow:0 20px 70px #0008}
@@ -151,8 +156,8 @@ dialog form {display:grid;gap:12px}
 #terminal {position:relative}
 .terminal-instance {height:100%;width:100%;min-height:0}
 
-.mark {width:44px;height:44px;border:0;background:transparent}
-.mark img {display:block;width:44px;height:44px;object-fit:contain}
+.mark {width:36px;height:36px;border:0;background:transparent}
+.mark img {display:block;width:36px;height:36px;object-fit:contain}
 .connection-emblem {position:relative;display:grid;place-items:center;width:72px;height:72px}
 .connection-emblem img {width:64px;height:64px;object-fit:contain}
 .connection-emblem .connection-spinner {position:absolute;inset:0;width:72px;height:72px;border-width:2px}
@@ -186,19 +191,33 @@ tr[draggable=true] {cursor:grab}
 /* AI controls stay anchored to the bottom of the server rail. */
 .ai-launchers {display:flex;gap:8px;margin-bottom:10px}
 .ai-launchers #openAI {flex:1;color:var(--green);border-color:#397554;background:#17372e}
-#aiSettingsDialog {width:min(650px,94vw);max-height:90vh;padding:24px}
-#aiSettingsForm {display:grid;gap:14px}
+#aiSettingsDialog {width:min(620px,94vw);max-height:92vh;padding:20px 22px}
+#aiSettingsForm {display:grid;gap:9px}
 #aiSettingsForm .pair {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#aiSettingsDialog .panel-top {min-height:0;padding:0 0 8px;border-bottom:1px solid var(--line)}
+#aiSettingsDialog #closeAISettings {min-height:28px;width:28px;padding:0;font-size:16px}
 textarea {display:block;width:100%;resize:vertical;min-height:64px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:7px;padding:10px;font:inherit;line-height:1.55;user-select:text}
 textarea:focus {outline:2px solid var(--focus);outline-offset:1px}
-#aiSettingsStatus {min-height:18px;color:var(--green);white-space:pre-wrap}
-#aiPanel {position:fixed;z-index:20;right:0;top:68px;bottom:42px;width:min(510px,calc(100vw - 298px));display:flex;flex-direction:column;background:#141e30;border-left:1px solid #53677f;box-shadow:-16px 0 42px #0005}
-.ai-panel-head {display:flex;align-items:center;justify-content:space-between;padding:18px 18px 12px;border-bottom:1px solid var(--line)}
-.ai-panel-head h2 {margin-bottom:5px;color:var(--green)}
+#aiSettingsStatus {min-height:16px;font-size:12px;color:var(--green);white-space:pre-wrap}
+#aiPanel {position:fixed;z-index:20;right:0;top:56px;bottom:42px;width:min(510px,calc(100vw - 298px));display:flex;flex-direction:column;background:#141e30;border-left:1px solid #455870;box-shadow:-16px 0 42px #0005}
+body.ai-docked .workspace {margin-right:var(--ai-dock-width,0px)}
+body.ai-docked #aiPanel {box-shadow:none}
+.ai-panel-head {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.ai-head-title {min-width:0;flex:1}
+.ai-panel-head h2 {margin-bottom:2px;color:var(--green);font-size:13.5px}
+.ai-head-actions {display:flex;align-items:center;gap:6px;flex:none}
+.ai-head-actions button {min-height:27px;padding:3px 8px;font-size:11px}
+.ai-head-actions #hideAI {width:27px;padding:0;font-size:15px}
 .ai-context {padding:10px 14px;display:flex;gap:6px;align-items:center;font-size:11px}
 #aiTarget {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
 .ai-context button {padding:3px 6px;min-height:26px;font-size:11px}
-.ai-disclosure {color:var(--warning);background:#ffd18b0a;padding:9px 16px;font-size:11px;line-height:1.7;border-bottom:1px solid #ffd18b26}
+.ai-disclosure {color:var(--dim);background:#17372e33;padding:7px 14px;font-size:11px;line-height:1.5;border-bottom:1px solid var(--line)}
+.ai-mode-bar {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ai-auto-toggle {display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--green);font-weight:500;cursor:pointer;white-space:nowrap}
+.ai-auto-toggle input {width:auto;margin:0;accent-color:var(--green);cursor:pointer}
+.ai-mode-bar.manual {background:#ffd18b0a;border-bottom-color:#ffd18b26}
+.ai-mode-bar.manual .ai-auto-toggle {color:var(--warning)}
+.ai-mode-hint {color:var(--dim);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #aiMessages {flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;user-select:text}
 .ai-welcome {color:var(--dim);line-height:1.8;padding:22px 4px}
 .ai-welcome strong {color:var(--ink);font-size:15px}
@@ -208,15 +227,17 @@ textarea:focus {outline:2px solid var(--focus);outline-offset:1px}
 .ai-message pre {font:12px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:360px;overflow:auto}
 .ai-message.user {background:#214036;border-color:#397554;margin-left:25px}
 .ai-message.action {border-color:#8b7248;background:#302a22}
+.ai-message.action.auto {border-color:#2f5c52;background:#16282b}
 .ai-message.result {background:#101725}
 .ai-message.system {border-style:dashed;color:var(--warning)}
 #aiRunStatus {padding:0 16px;color:var(--green);font-size:11px;min-height:20px}
 #aiChatForm {padding:12px 16px 16px;border-top:1px solid var(--line);display:grid;gap:10px}
 .ai-composer-actions {display:flex;align-items:center;gap:8px}
 .ai-composer-actions .hint {flex:1;font-size:10px}
-#aiSettingsForm {gap:10px}
-#aiRules {height:95px;min-height:70px}
-#aiSettingsForm > .form-actions:last-child {position:sticky;bottom:-24px;background:var(--panel);padding:10px 0;margin-top:-4px}
+#aiSettingsForm {gap:8px}
+#aiRules {height:76px;min-height:64px}
+.ai-settings-footer {justify-content:flex-end;margin-top:2px;padding-top:10px;border-top:1px solid var(--line)}
+.ai-settings-footer .primary {flex:none;min-width:112px}
 @media (max-height:700px) {
   #profiles {gap:4px}
   #profiles .server {min-height:36px;padding-top:5px;padding-bottom:5px}
@@ -263,7 +284,7 @@ textarea:focus {outline:2px solid var(--focus);outline-offset:1px}
 .model-dropdown-toggle .dropdown-arrow {margin-left:2px}
 .model-dropdown:has(input:disabled) {opacity:.55}
 /* Explicit AI target selection is independent of the active terminal tab. */
-.ai-context {display:grid;gap:7px;padding:12px 16px}
+.ai-context {display:grid;gap:6px;padding:10px 14px;border-bottom:1px solid #2a3952}
 .ai-context>label {font-size:11px;color:var(--dim)}
 .ai-server-row {display:flex;align-items:center;gap:8px;min-width:0}
 .ai-server-row>.dock-dropdown {flex:1;min-width:0}
@@ -278,7 +299,23 @@ textarea:focus {outline:2px solid var(--focus);outline-offset:1px}
 /* Chat messages separate task text from metadata; keep the composer quiet while busy. */
 .ai-message {border-radius:11px;padding:11px 13px}
 .ai-message h4 {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;font-weight:600;letter-spacing:0;margin-bottom:8px}
+.ai-msg-meta {display:inline-flex;align-items:center;gap:8px}
 .ai-message h4 time {font-weight:400;opacity:.7}
+.ai-copy-btn {min-height:20px;padding:1px 7px;font-size:10px;border-radius:5px;background:#202f46;border-color:#3b4f6b;color:var(--dim)}
+.ai-copy-btn:hover:not(:disabled) {color:var(--ink);border-color:#6880a0}
+.ai-copy-btn.copied {color:var(--green);border-color:#4b9d73}
+.ai-md {font:13px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;display:grid;gap:8px;min-width:0}
+.ai-md p {margin:0;overflow-wrap:anywhere}
+.ai-md ul,.ai-md ol {margin:0;padding-left:18px;display:grid;gap:4px}
+.ai-md-h {font-weight:680;color:var(--ink)}
+.ai-md-h1 {font-size:15px}
+.ai-md-h2 {font-size:14px}
+.ai-md-h3 {font-size:13px;color:#cde4ff}
+.ai-md code {font:12px/1.5 var(--mono);background:#0d1524;border:1px solid #30415a;border-radius:4px;padding:1px 5px;color:#d6f5e3}
+.ai-code-block {border:1px solid #32445d;border-radius:8px;overflow:hidden;background:#0d1422;min-width:0}
+.ai-code-head {display:flex;align-items:center;justify-content:space-between;padding:4px 9px;background:#162134;border-bottom:1px solid #2b3b52;font:10px var(--mono);color:var(--dim)}
+.ai-code-block pre {padding:9px 11px;margin:0;overflow:auto;max-height:280px;font:12px/1.6 var(--mono)}
+.ai-code-block pre code {background:none;border:0;padding:0;color:var(--ink)}
 .ai-message.user {margin-left:24px;background:#1a3b31;border-color:#37684e}
 .ai-message.user pre,.ai-message.assistant pre {font:13px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;max-height:none;overflow:visible}
 .ai-message-target {color:#abd2bd;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:7px;padding-bottom:7px;border-bottom:1px solid #65ab7f26}
@@ -319,3 +356,5 @@ main {grid-template-columns:var(--sidebar-width,298px) 8px minmax(0,1fr)}
   #aiRunStatus {padding:6px 12px;min-height:27px}
   #aiMessages {padding:12px;gap:10px}
 }
+
+#aiHistoryDialog {width:min(900px,94vw);max-height:85vh;overflow:auto}#aiHistoryDialog>.hint {margin:12px 0}#aiHistoryList details {border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}#aiHistoryList summary {cursor:pointer;overflow-wrap:anywhere}#aiHistoryList pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.7 var(--mono)}.ai-live {border-style:dashed}.ai-live pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

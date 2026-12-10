@@ -86,6 +86,7 @@ function renderTabs(){
   }
 }
 function activateTab(target){
+  q('reconnectSSH').hidden=!!target.session||!target.disconnectedProfile;
   if(!tabs.includes(target))return;
   tab=target;for(const item of tabs)item.node.hidden=item!==target;
   renderTabs();q('sessionPanels').setAttribute('aria-labelledby','tab-'+target.id);controls();renderFiles(target);
@@ -114,9 +115,10 @@ api.onExit(({id})=>{
 api.onStatus(({id,message:m})=>{
   const target=tabs.find(t=>t.session?.id===id);if(!target)return;
   if(target.connecting)target.connectionError={message:'连接建立后已中断',hint:'服务器在连接完成前关闭了会话，请稍后重试或检查服务器的 SSH 服务。',detail:m};
+  target.disconnectedProfile=target.connectionProfile||savedProfiles.find(p=>p.id===target.profileId);
   target.session=null;target.current=null;target.data=null;target.request++;target.busy=false;target.progress=null;
   target.term.writeln('\r\n['+m+']');message(m,false,target);renderTabs();
-  if(target===tab){controls();renderFiles(target);}
+  if(target===tab){controls();renderFiles(target);if(target.disconnectedProfile){q('reconnectSSH').hidden=false;q('reconnectSSH').title=m+'；仅恢复连接，不重放命令';}}
 });
 api.onProgress(({id,name,bytes,total})=>{
   const target=tabs.find(t=>t.session?.id===id);if(!target)return;
@@ -603,3 +605,12 @@ guard(async()=>{
     }else edit(p,{login:true});
   }
 })();
+
+q('reconnectSSH').onclick=guard(async()=>{
+  const p=savedProfiles.find(p=>p.id===tab.profileId)||tab.disconnectedProfile;
+  if(!p)throw Error('原服务器配置已删除，请重新选择。');
+  if(tab.session||tab.connecting)return;
+  const target=tab;
+  if(p.remembered)await startConnection(p,size=>api.connectSaved(p.id,size));else edit(p,{login:true});
+  if(target.session)q('reconnectSSH').hidden=true;
+});

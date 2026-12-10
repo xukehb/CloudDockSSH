@@ -13,12 +13,16 @@
     const b=limits('sidebar'),width=clamp(state.sidebar??b.default,b);
     root.style.setProperty('--sidebar-width',width+'px');
     const a=limits('ai'),aiWidth=clamp(state.ai??a.default,a);panel.style.width=aiWidth+'px';
+    const dock=!panel.hidden&&(main.clientWidth-width-8-aiWidth)>=360;
+    root.style.setProperty('--ai-dock-width',dock?aiWidth+'px':'0px');
+    document.body.classList.toggle('ai-docked',dock);
     for(const [kind,id,current,bounds]of [['sidebar','sidebarSplitter',width,b],['ai','aiPanelSplitter',aiWidth,a]]){
       const handle=document.getElementById(id);
       handle.setAttribute('aria-valuemin',String(bounds.min));handle.setAttribute('aria-valuemax',String(bounds.max));
       handle.setAttribute('aria-valuenow',String(Math.round(current)));handle.setAttribute('aria-valuetext',Math.round(current)+' 像素');
     }
   }
+  window.dockSideResize={sync:apply};
   function persist(kind){try{if(state[kind]===null)localStorage.removeItem('clouddock.'+(kind==='ai'?'ai-panel':'sidebar')+'-width');else localStorage.setItem('clouddock.'+(kind==='ai'?'ai-panel':'sidebar')+'-width',String(state[kind]));}catch{}}
   for(const [kind,id]of [['sidebar','sidebarSplitter'],['ai','aiPanelSplitter']]){
     const handle=document.getElementById(id);let pointer=null;

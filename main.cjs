@@ -71,7 +71,7 @@ const getSftp=(context,id)=>{
 };
 function createWindow(profileId, autoConnect=false){
   const nativeTitlebar=process.platform==='darwin'
-    ? {titleBarStyle:'hidden',trafficLightPosition:{x:16,y:26}} : {};
+    ? {titleBarStyle:'hidden',trafficLightPosition:{x:16,y:20}} : {};
   const win=new BrowserWindow({width:1250,height:800,minWidth:930,minHeight:620,backgroundColor:'#0f172a',icon:path.join(__dirname,'assets','clouddock-icon.png'),
     ...nativeTitlebar,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true}});
