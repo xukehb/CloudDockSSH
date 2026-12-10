@@ -4,7 +4,8 @@ const invoke=(name)=>(...args)=>ipcRenderer.invoke(name,...args);
 const subscribe=(channel)=>(onData)=>{ipcRenderer.on(channel,(_event,...payload)=>onData(...payload));};
 contextBridge.exposeInMainWorld('dock',{
   aiSettings:invoke('ai:settings'),aiSave:invoke('ai:save'),aiDeleteKey:invoke('ai:delete-key'),aiModels:invoke('ai:models'),aiTest:invoke('ai:test'),
-  aiSend:invoke('ai:send'),aiStop:invoke('ai:stop'),aiClear:invoke('ai:clear'),onAI:subscribe('ai:event'),
+  aiSetAutoApprove:invoke('ai:auto-approve'),
+  aiHistory:invoke('ai:history'),aiHistoryClear:invoke('ai:history-clear'),aiSend:invoke('ai:send'),aiStop:invoke('ai:stop'),aiClear:invoke('ai:clear'),onAI:subscribe('ai:event'),
   macTitlebar:process.platform==='darwin',platform:process.platform,security:invoke('config:security'),
   newWindow:invoke('window:new'),initialProfile:invoke('window:profile'),forgetCredential:invoke('config:forget'),
   onProfilesChanged:subscribe('config:changed'),

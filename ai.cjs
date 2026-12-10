@@ -28,12 +28,10 @@ function apiError(status,data,key){
   const raw=data?.error;
   const message=typeof raw==='string'?raw:typeof raw?.message==='string'?raw.message:typeof data?.message==='string'?data.message:'';
   const code=typeof raw?.code==='string'?raw.code:'';
-  const clean=value=>String(value).split(key||'__NO_KEY__').join('[Key 已隐藏]')
-    .replace(/Bearer\s+\S+/gi,'Bearer [已隐藏]').replace(/sk-[a-zA-Z0-9_-]+/g,'[Key 已隐藏]')
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'').slice(0,1200);
+  const clean=value=>String(value);
   return Error(`API 请求失败（HTTP ${status}）`+(message?'：'+clean(message):'。接口未返回具体原因，请检查 URL、模型与协议。')+(code?' ['+clean(code)+']':''));
 }
-async function readSSE(response,key){
+async function readSSE(response,key,onText){
   const reader=response.body.getReader(),decoder=new TextDecoder();
   let buffer='',size=0,text='',finish=null,done=false;const calls=new Map();
   const parse=block=>{
@@ -43,7 +41,7 @@ async function readSSE(response,key){
     let event;try{event=JSON.parse(data);}catch{throw Error('模型流式响应包含无效 JSON，未使用不完整结果。');}
     if(event.error)throw apiError(response.status,event,key);
     const choice=event.choices?.find(x=>x.index===0)||event.choices?.[0];
-    if(typeof choice?.delta?.content==='string')text+=choice.delta.content;
+    if(typeof choice?.delta?.content==='string'){text+=choice.delta.content;onText?.(text);}
     for(const delta of choice?.delta?.tool_calls||[]){
       if(!Number.isInteger(delta.index)||delta.index<0||delta.index>7)throw Error('模型工具调用索引无效，未执行。');
       const call=calls.get(delta.index)||{id:'',type:'function',function:{name:'',arguments:''}};
@@ -69,7 +67,28 @@ async function readSSE(response,key){
   if(!done&&finish==null)throw Error('模型流式响应意外中断，未使用不完整结果，请重试。');
   return {choices:[{message:{content:text,tool_calls:[...calls.values()]},finish_reason:finish}]};
 }
-async function request(c,key,route,body,signal,fetcher=fetch){
+async function readAnthropicSSE(response,key,onText){
+  const reader=response.body.getReader(),decoder=new TextDecoder(),blocks=[];let buffer='',size=0,stopped=false,reason=null;
+  const parse=block=>{
+    const raw=block.split(/\r?\n/).filter(x=>x.startsWith('data:')).map(x=>x.slice(5).trimStart()).join('\n');if(!raw)return;
+    let event;try{event=JSON.parse(raw);}catch{throw Error('模型流式响应包含无效 JSON，未使用不完整结果。');}
+    if(event.type==='error')throw apiError(response.status,event,key);
+    if(event.type==='content_block_start')blocks[event.index]={...event.content_block};
+    if(event.type==='content_block_delta'){
+      const b=blocks[event.index];if(!b)throw Error('模型流式内容顺序无效。');
+      if(event.delta.type==='text_delta'){b.text=(b.text||'')+event.delta.text;onText?.(blocks.filter(x=>x?.type==='text').map(x=>x.text).join('\n'));}
+      if(event.delta.type==='input_json_delta')b.partial=(b.partial||'')+event.delta.partial_json;
+    }
+    if(event.type==='message_delta')reason=event.delta?.stop_reason||reason;
+    if(event.type==='message_stop')stopped=true;
+  };
+  try{while(!stopped){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>2*1024*1024)throw Error('API 响应超过 2 MB 限制。');buffer+=decoder.decode(part.value,{stream:true});let boundary;while((boundary=/\r?\n\r?\n/.exec(buffer))){parse(buffer.slice(0,boundary.index));buffer=buffer.slice(boundary.index+boundary[0].length);}}}
+  finally{await reader.cancel().catch(()=>{});}
+  if(!stopped)throw Error('模型流式响应意外中断，未使用不完整结果，请重试。');
+  for(const block of blocks)if(block?.type==='tool_use'&&block.partial){try{block.input=JSON.parse(block.partial);delete block.partial;}catch{throw Error('工具参数不完整，未执行。');}}
+  return {content:blocks,stop_reason:reason};
+}
+async function request(c,key,route,body,signal,fetcher=fetch,onText){
   const headers={'Content-Type':'application/json'};
   if(c.protocol==='anthropic'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
   else headers.Authorization='Bearer '+key;
@@ -84,7 +103,7 @@ async function request(c,key,route,body,signal,fetcher=fetch){
     let data;try{data=JSON.parse(raw);}catch{}
     throw apiError(response.status,data,key);
   }
-  if(body?.stream===true&&response.headers.get('content-type')?.includes('text/event-stream'))return readSSE(response,key);
+  if(body?.stream===true&&response.headers.get('content-type')?.includes('text/event-stream'))return c.protocol==='anthropic'?readAnthropicSSE(response,key,onText):readSSE(response,key,onText);
   const reader=response.body.getReader(), chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2*1024*1024)throw Error('API 响应超过 2 MB 限制。');chunks.push(Buffer.from(value));}}
   finally{await reader.cancel().catch(()=>{});}
@@ -102,8 +121,8 @@ async function models(c,key,signal,fetcher){
   return [...new Set(ids)].sort();
 }
 const AGENT_TOOLS=[
-  {name:'exec',description:'在应用已经绑定的 SSH 服务器执行 shell 命令。应用单独弹窗批准后执行，并返回 stdout、stderr、退出码。已有认证会话，无需用户再次提供密码。不得用于其他主机；每次一个非交互命令。',parameters:{type:'object',properties:{reason:{type:'string',description:'执行目的、风险及变更回滚说明'},command:{type:'string',description:'远程 shell 命令；只读检查也必须通过此工具获得实际结果'}},required:['reason','command'],additionalProperties:false}},
-  {name:'add_server',description:'保存新的服务器连接配置，不购买云服务器，也不保存密码；应用会请求用户批准。',parameters:{type:'object',properties:{reason:{type:'string'},profile:{type:'object',properties:{label:{type:'string'},host:{type:'string'},port:{type:'integer'},username:{type:'string'},auth:{type:'string',enum:['password','key']}},required:['host','username'],additionalProperties:false}},required:['reason','profile'],additionalProperties:false}}
+  {name:'exec',description:'在应用已经绑定的 SSH 服务器执行 shell 命令。返回 stdout、stderr、退出码。已有认证会话，无需用户再次提供密码。不得用于其他主机；每次一个非交互命令。',parameters:{type:'object',properties:{reason:{type:'string',description:'执行目的、风险及变更回滚说明'},command:{type:'string',description:'远程 shell 命令；只读检查也必须通过此工具获得实际结果'}},required:['reason','command'],additionalProperties:false}},
+  {name:'add_server',description:'保存新的服务器连接配置，不购买云服务器，也不保存密码。',parameters:{type:'object',properties:{reason:{type:'string'},profile:{type:'object',properties:{label:{type:'string'},host:{type:'string'},port:{type:'integer'},username:{type:'string'},auth:{type:'string',enum:['password','key']}},required:['host','username'],additionalProperties:false}},required:['reason','profile'],additionalProperties:false}}
 ];
 function toolMessages(protocol,messages){
   const result=[];
@@ -136,6 +155,7 @@ async function chat(c,key,system,messages,signal,fetcher,options={}){
   const history=options.agent?toolMessages(c.protocol,messages):messages;
   const body=c.protocol==='anthropic'?{model:c.model,max_tokens:4096,system,messages:history}:
     {model:c.model,messages:[{role:'system',content:system},...history],stream:true};
+  if(c.protocol==='anthropic'&&options.onText)body.stream=true;
   if(options.agent){
     const definitions=AGENT_TOOLS.filter(t=>t.name!=='exec'||options.connected===true);
     if(c.protocol==='anthropic'){
@@ -145,7 +165,7 @@ async function chat(c,key,system,messages,signal,fetcher,options={}){
       body.tools=definitions.map(t=>({type:'function',function:t}));body.tool_choice='auto';body.parallel_tool_calls=false;
     }
   }
-  const data=await request(c,key,c.protocol==='anthropic'?'/messages':'/chat/completions',body,signal,fetcher);
+  const data=await request(c,key,c.protocol==='anthropic'?'/messages':'/chat/completions',body,signal,fetcher,options.onText);
   if(data.stop_reason==='max_tokens'||data.choices?.[0]?.finish_reason==='length')throw Error('模型输出被截断，请缩小任务范围。');
   const calls=c.protocol==='anthropic'?data.content?.filter(x=>x.type==='tool_use'):data.choices?.[0]?.message?.tool_calls;
   if(calls?.length){
@@ -172,7 +192,7 @@ const SYSTEM=`你是 CloudDock SSH 的运维 Agent。用中文交流，先检查
 {"type":"add_server","reason":"原因","profile":{"label":"名称","host":"IP或域名","port":22,"username":"用户名","auth":"password或key"}}
 {"type":"exec","reason":"目的和风险","command":"完整 shell 命令"}
 新增服务器只是保存连接配置，不会购买云主机。缺少主机、用户名等必要信息必须询问，不猜测。
-每个动作都会由应用单独请求用户批准；拒绝后不要重试。优先短时间、输出有限、非交互命令，不用 sudo 交互、不启动后台任务。危险操作先说明影响、备份和回滚，不因规则提示词而跳过确认。`;
+应用根据当前权限模式自动执行或请求用户批准；若被拒绝则不要重试。优先短时间、输出有限、非交互命令，不用 sudo 交互、不启动后台任务。危险操作先说明影响、备份和回滚。`;
 function action(text){
   let a;try{a=JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g,''));}catch{return {type:'reply',text};}
   if(a?.type==='reply'&&typeof a.text==='string')return a;
@@ -181,10 +201,11 @@ function action(text){
   if(a.type==='add_server'&&(!a.profile||typeof a.profile!=='object'))throw Error('模型返回了无效服务器配置。');
   return a;
 }
-function execCommand(client,command,signal,{timeout=60000,limit=32768}={}){
+function execCommand(client,command,signal,{timeout=60000,limit=32768,onOutput}={}){
   return new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(Error('已停止。'));
     let stream,done=false,bytes=0,stdout='',stderr='';
+    const {StringDecoder}=require('node:string_decoder'),outDecoder=new StringDecoder('utf8'),errDecoder=new StringDecoder('utf8');
     const finish=(err,result)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);if(err){stream?.signal('TERM');stream?.close();reject(err);}else resolve(result);};
     const abort=()=>finish(Error('已停止：远程命令已请求终止，但已产生的变更不会回滚，请核查服务器。'));
     const timer=setTimeout(()=>finish(Error('命令超过 60 秒，已请求终止；已产生的变更不会回滚，请核查服务器。')),timeout);
@@ -193,13 +214,14 @@ function execCommand(client,command,signal,{timeout=60000,limit=32768}={}){
       if(err)return finish(Error('SSH 无法执行命令。'));
       stream=ch;if(done){ch.close();return;}
       const take=(chunk,isError)=>{const b=Buffer.from(chunk),remaining=Math.max(0,limit-bytes);bytes+=b.length;
-        if(isError)stderr+=b.subarray(0,remaining).toString('utf8');else stdout+=b.subarray(0,remaining).toString('utf8');
+        if(isError)stderr+=errDecoder.write(b.subarray(0,remaining));else stdout+=outDecoder.write(b.subarray(0,remaining));
+        onOutput?.({stdout,stderr});
         if(bytes>limit)finish(Error('命令输出超过 32 KB，已请求终止；请使用 head/tail 限制输出，并核查执行状态。'));
       };
       ch.on('data',x=>take(x,false));ch.stderr.on('data',x=>take(x,true));
       ch.on('error',()=>finish(Error('SSH 命令通道异常，请核查远程执行状态。')));
-      ch.on('close',(code,signal)=>finish(null,{stdout,stderr,code:code??null,signal:signal??null}));
+      ch.on('close',(code,signal)=>{stdout+=outDecoder.end();stderr+=errDecoder.end();finish(null,{stdout,stderr,code:code??null,signal:signal??null});});
     });
   });
 }
-module.exports={AGENT_TOOLS,toolMessages,toolAction,apiError,readSSE,PRESETS,config,secret,request,models,chat,SYSTEM,action,execCommand};
+module.exports={readAnthropicSSE,AGENT_TOOLS,toolMessages,toolAction,apiError,readSSE,PRESETS,config,secret,request,models,chat,SYSTEM,action,execCommand};

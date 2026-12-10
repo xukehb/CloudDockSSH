@@ -29,6 +29,6 @@ test('native model tool -> approved real loopback SSH exec -> native tool result
  install({app,safeStorage:{isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>process.platform==='linux'?'gnome_libsecret':undefined,encryptString:x=>Buffer.from(x),decryptString:x=>x.toString()},register:(name,fn)=>handlers[name]=fn,emit:(_ctx,_event,payload)=>events.push(payload),windows:new Map([[1,context]]),getSession:(_c,id)=>{assert.equal(id,session.id);return session;},storeProfile:()=>{},dialog:{showErrorBox:()=>{},showMessageBox:async(_w,options)=>{if(options.title==='批准 Agent 操作')approvals++;return {response:1};}}});
  await Promise.resolve();handlers['ai:save'](context,{provider:'custom',url:'https://fixture.invalid/v1',protocol:'openai',key:'test-secret',model:'fixture'});
  await handlers['ai:send'](context,{text:'检查状态',sessionId:session.id});
- assert.equal(executions,1);assert.equal(approvals,1);assert.equal(requests,2);
+ assert.equal(executions,1);assert.equal(approvals,0);assert.equal(requests,2);
  assert.ok(events.some(e=>e.role==='result'&&e.text.includes('fixture healthy')));assert.ok(events.some(e=>e.role==='assistant'&&e.text.includes('退出码 0')));
 });

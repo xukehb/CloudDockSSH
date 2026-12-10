@@ -69,8 +69,8 @@ test('AI exec works over an actual loopback SSH exec channel',async t=>{
   const ready=once(client,'ready');client.connect({host:'127.0.0.1',port:server.address().port,username:'fixture',password:'local-only',hostVerifier:()=>true});await ready;
   assert.deepEqual(await AI.execCommand(client,'fixture-status',new AbortController().signal),{stdout:'healthy\n',stderr:'fixture warning\n',code:0,signal:null});
 });
-test('provider errors show actionable message/code but redact credentials and ignore raw HTML',async()=>{
-  await assert.rejects(AI.models(cfg(),'private-key',null,async()=>responseError(400,{error:{message:'Only streaming; private-key Bearer secret sk-abc123',code:'stream_required'}})),e=>e.message.includes('stream_required')&&!e.message.includes('private-key')&&!e.message.includes('sk-abc123')&&!e.message.includes('Bearer secret'));
+test('provider errors preserve original message/code and ignore non-JSON HTML',async()=>{
+  await assert.rejects(AI.models(cfg(),'private-key',null,async()=>responseError(400,{error:{message:'Only streaming; private-key Bearer secret sk-abc123',code:'stream_required'}})),e=>e.message.includes('stream_required')&&e.message.includes('private-key Bearer secret sk-abc123'));
   await assert.rejects(AI.models(cfg(),'private-key',null,async()=>new Response('<html>private-key internal trace</html>',{status:400})),e=>e.message.includes('400')&&!e.message.includes('internal trace'));
 });
 function responseError(status,data){return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});}
@@ -87,7 +87,7 @@ test('SSE rejects partial, malformed, truncated and provider-error output instea
  const run=events=>AI.chat(cfg(),'secret','rules',[],null,async()=>streamFixture(events));
  await assert.rejects(run('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'),/意外中断/);
  await assert.rejects(run('data: not json\n\n'),/无效 JSON/);
- await assert.rejects(run('data: {"error":{"message":"stream error secret","code":"upstream_error"}}\n\n'),e=>e.message.includes('upstream_error')&&!e.message.includes('secret'));
+ await assert.rejects(run('data: {"error":{"message":"stream error secret","code":"upstream_error"}}\n\n'),e=>e.message.includes('upstream_error')&&e.message.includes('secret'));
  await assert.rejects(run('data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n'),/截断/);
  assert.equal(await run('data: {"choices":[{"delta":{"content":"complete"},"finish_reason":"stop"}]}\n\n'),'complete');
 });
@@ -123,4 +123,14 @@ test('no disconnected exec exposure; unknown/multiple/incomplete native tool cal
  await assert.rejects(invoke([call('unknown','{}')]),/未知/);
  await assert.rejects(invoke([call('exec','{"reason":')]),/参数不完整/);
  await assert.rejects(invoke([call('exec','{}'),call('exec','{}')]),/每次仅允许一个/);
+});
+test('SSE text arrives before final response and SSH output callback retains original values',async()=>{
+ const snapshots=[];const stream='data: '+JSON.stringify({choices:[{delta:{content:'secret=original'}}]})+'\n\ndata: '+JSON.stringify({choices:[{delta:{content:' retained'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n';
+ const result=await AI.readSSE(streamFixture(stream),'secret',text=>snapshots.push(text));assert.equal(snapshots[0],'secret=original');assert.equal(result.choices[0].message.content,'secret=original retained');
+ const f=fixture(),outputs=[];const promise=AI.execCommand(f.client,'fixture',new AbortController().signal,{onOutput:out=>outputs.push(out)});await Promise.resolve();f.ch.emit('data',Buffer.from('token=raw'));assert.equal(outputs[0].stdout,'token=raw');f.ch.emit('close',0);await promise;
+});
+test('Anthropic streams text and validates final tool argument blocks',async()=>{
+ const events=[{type:'content_block_start',index:0,content_block:{type:'text',text:''}},{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'原始 token=abc'}},{type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'}];
+ const snapshots=[];const data=await AI.readAnthropicSSE(streamFixture(events.map(x=>'data: '+JSON.stringify(x)+'\n\n').join('')),'key',x=>snapshots.push(x));assert.equal(data.content[0].text,'原始 token=abc');assert.equal(snapshots[0],'原始 token=abc');
+ await assert.rejects(AI.readAnthropicSSE(streamFixture('data: '+JSON.stringify(events[0])+'\n\n'),'key'),/意外中断/);
 });

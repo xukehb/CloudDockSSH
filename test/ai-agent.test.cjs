@@ -7,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const AI=require('../ai.cjs');
 const install=require('../ai-main.cjs');
-test('agent gates operations, pins session, redacts keys, maintains bounded turn and protects saved key endpoint',async t=>{
+test('agent gates operations, pins session, preserves raw output, bounds turns and protects saved key endpoint',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clouddock-agent-'));
   const originalChat=AI.chat,originalExec=AI.execCommand;
   t.after(()=>{AI.chat=originalChat;AI.execCommand=originalExec;fs.rmSync(dir,{recursive:true,force:true});});
@@ -35,20 +35,24 @@ test('agent gates operations, pins session, redacts keys, maintains bounded turn
   AI.chat=async(c,key,system,messages)=>{
     assert.equal(key,'test-secret');assert.ok(system.includes('dev@example.invalid:22'));assert.ok(system.includes('\"ssh_connected\":true'));assert.ok(system.includes('available_tools'));
     if(step++===0)return JSON.stringify({type:'exec',reason:'check',command:'uptime'});
-    assert.equal(JSON.stringify(messages).includes('test-secret'),false);
+    assert.equal(JSON.stringify(messages).includes('test-secret'),true);
     return JSON.stringify({type:'reply',text:'done'});
   };
   await handlers['ai:send'](context,{text:'检查服务',sessionId:session.id});
   assert.equal(calls.length,1);assert.equal(calls[0].client,session.client);
-  assert.equal(approvals.filter(x=>x.title==='批准 Agent 操作').length,1);
-  assert.equal(JSON.stringify(events).includes('test-secret'),false);
+  assert.equal(approvals.length,0,'default auto-approve runs without permission dialogs');
+  assert.equal(JSON.stringify(events).includes('test-secret'),true);
   assert.equal(context.aiRun,null);assert.ok(context.aiHistory.messages.length>2);
+  // Switching to manual approval mode still gates every action and supports rejection/abort.
+  assert.equal(handlers['ai:auto-approve'](context,false).autoApprove,false);
   AI.chat=async()=>JSON.stringify({type:'exec',reason:'check',command:'whoami'});
   allow=false;
   await handlers['ai:send'](context,{text:'被拒绝',sessionId:session.id});assert.equal(calls.length,1);
+  assert.equal(approvals.filter(x=>x.title==='批准 Agent 操作').length,1);
   allow=true;stopAtApproval=true;
   await assert.rejects(handlers['ai:send'](context,{text:'停止',sessionId:session.id}),/停止/);assert.equal(calls.length,1);
   stopAtApproval=false;
+  assert.equal(handlers['ai:auto-approve'](context,true).autoApprove,true);
   AI.chat=async()=>{stale=true;return JSON.stringify({type:'exec',reason:'check',command:'uptime'});};
   await assert.rejects(handlers['ai:send'](context,{text:'断线',sessionId:session.id}),/断开/);assert.equal(calls.length,1);stale=false;
   AI.chat=async()=>JSON.stringify({type:'exec',reason:'check',command:'uptime'});
@@ -97,7 +101,7 @@ test('data consent remembered per window/model/endpoint/key/target; action appro
  // Reuse stable sessions, as the real application does.
  const sessions=new Map(['first','reconnected','other'].map(id=>[id,session(id)]));
  await Promise.resolve();
- const config={provider:'custom',url:'https://fixture.invalid/v1',protocol:'openai',model:'fixture',key:'fake-key'};
+ const config={provider:'custom',url:'https://fixture.invalid/v1',protocol:'openai',model:'fixture',key:'fake-key',autoApprove:false};
  handlers['ai:save']({},config);
  AI.chat=async()=>{calls++;return doExec?'{"type":"exec","reason":"check","command":"uptime"}':'{"type":"reply","text":"ok"}';};
  const context={win:{isDestroyed:()=>false}},send=(ctx=context,id)=>handlers['ai:send'](ctx,{text:'hello',sessionId:id});
