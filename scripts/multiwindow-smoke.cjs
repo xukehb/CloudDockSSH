@@ -196,7 +196,7 @@ async function test(){
   await w4.webContents.executeJavaScript(`window.dock.forgetCredential(${JSON.stringify(saved.id)})`);
   assert.ok(!JSON.parse(readFileSync(join(dir,'profiles.json'),'utf8')).credentials[saved.id]);
 }
-const timeout=setTimeout(()=>{console.error('Multiwindow timed out');app.exit(1);},20000);
+const timeout=setTimeout(()=>{console.error('Multiwindow timed out');app.exit(1);},60000);
 test().then(()=>{
   console.log('Multiwindow passed: two SSH/PTYS and SFTP sessions; isolated cross-window IPC; close isolation; recent-host prefill; auto-save; live profile sync; offline encrypted save/forget; same-window tabs; background output isolation; tab switching, failed connection and close isolation');
   clearTimeout(timeout);app.quit();

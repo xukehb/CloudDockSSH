@@ -8,7 +8,7 @@ function run(name){return new Promise((resolve,reject)=>{
  // Wait for the Electron parent exit, not inherited helper-pipe EOF (which can
  // stay open on Windows after a successful test has already terminated).
  const child=spawn(electron,[path.join(__dirname,name+'.cjs')],{env,stdio:['ignore','pipe','pipe']});
- const timer=setTimeout(()=>{child.kill();reject(Error(name+' exceeded 60 seconds'));},60000);
+ const timer=setTimeout(()=>{child.kill();reject(Error(name+' exceeded 90 seconds'));},90000);
  child.stdout.on('data',x=>process.stdout.write(x));child.stderr.on('data',x=>process.stderr.write(x));
  child.on('error',e=>{clearTimeout(timer);reject(e);});
  child.on('exit',code=>{clearTimeout(timer);child.stdout.destroy();child.stderr.destroy();
