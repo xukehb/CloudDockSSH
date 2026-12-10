@@ -1,7 +1,7 @@
 {
   "name": "clouddock-ssh",
   "productName": "CloudDock SSH",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Cross-platform SSH, SFTP and AI operations desktop client",
   "main": "main.cjs",
@@ -15,7 +15,8 @@
     "sign:mac": "node scripts/sign-mac.cjs",
     "build:win": "node scripts/build-desktop.cjs win",
     "build:linux": "node scripts/build-desktop.cjs linux",
-    "test:desktop": "node scripts/run-desktop-tests.cjs"
+    "test:desktop": "node scripts/run-desktop-tests.cjs",
+    "build:mac-release": "node scripts/build-desktop.cjs mac"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",

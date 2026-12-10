@@ -7,6 +7,8 @@ module.exports={
  asar:true,npmRebuild:false,
  // ssh2 has a JavaScript crypto fallback. Never ship host-built optional native
  // addons (cpu-features/sshcrypto) into another Electron ABI or architecture.
+ mac:{target:['zip'],icon:'assets/clouddock.icns',identity:'-',hardenedRuntime:false,
+  category:'public.app-category.developer-tools',artifactName:'CloudDock-SSH-${version}-macos-${arch}.${ext}'},
  win:{target:[{target:'nsis',arch:['x64']},{target:'zip',arch:['x64']}],icon:'assets/clouddock-icon.png',
   artifactName:'CloudDock-SSH-${version}-windows-${arch}.${ext}',signAndEditExecutable:false},
  nsis:{oneClick:false,perMachine:false,allowToChangeInstallationDirectory:true,deleteAppDataOnUninstall:false,

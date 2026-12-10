@@ -16,6 +16,7 @@ async function main(mode){
  const script=name=>path.join(__dirname,name+'.cjs');
  if(mode==='unit')return run(process.execPath,['--test']);
  if(mode==='linux-desktop')return run('dbus-run-session',['--','xvfb-run','-a','bash',path.join(__dirname,'ci-linux.sh')]);
+ if(mode==='mac-desktop')return run(process.execPath,[script('run-desktop-tests')]);
  if(mode==='windows-desktop'){
   const dir=path.join(process.env.RUNNER_TEMP||require('node:os').tmpdir(),'clouddock-native-storage-ci');
   try{
@@ -24,7 +25,7 @@ async function main(mode){
   return run(process.execPath,[script('run-desktop-tests')]);
  }
  if(mode==='verify')return run(process.execPath,[script('verify-desktop-package')]);
- if(mode==='build-win'||mode==='build-linux')return run(process.execPath,[script('build-desktop'),mode.slice(6)]);
+ if(mode==='build-win'||mode==='build-linux'||mode==='build-mac')return run(process.execPath,[script('build-desktop'),mode.slice(6)]);
  throw Error('Unsupported CI mode.');
 }
 main(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1;});

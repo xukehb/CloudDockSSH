@@ -16,8 +16,16 @@ jobs:
         include:
           - os: windows-2022
             target: win
+            artifact: windows-x64
           - os: ubuntu-22.04
             target: linux
+            artifact: ubuntu-x64
+          - os: macos-15
+            target: mac
+            artifact: macos-arm64
+          - os: macos-15-intel
+            target: mac
+            artifact: macos-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -39,6 +47,9 @@ jobs:
       - name: Windows desktop and real DPAPI tests
         if: runner.os == 'Windows'
         run: node scripts/ci-command.cjs windows-desktop
+      - name: Mac desktop tests
+        if: runner.os == 'macOS'
+        run: node scripts/ci-command.cjs mac-desktop
       - name: Build native packages
         run: node scripts/ci-command.cjs build-${{ matrix.target }}
       - name: Verify packaged application
@@ -46,7 +57,7 @@ jobs:
         run: node scripts/ci-command.cjs verify
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: desktop-${{ matrix.target }}
+          name: desktop-${{ matrix.artifact }}
           path: |
             dist/release/*.exe
             dist/release/*.zip
